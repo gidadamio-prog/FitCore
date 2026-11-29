@@ -5,6 +5,8 @@ import { inventory, normalizeLoadout, type InventoryExtra, type SlotId } from '.
 import { heroStats, type Stats } from './combat';
 import type { Hero } from './rpg';
 import { dismantled, forgeLevels, upgradeCost, type ForgeEvent, type Mat } from './forge';
+import { affixMods } from './affixes';
+import { weaponById, weaponInterval } from './weapons';
 import { kitFor, sanitizeSkills, sanitizeTalents, talentPoints, talentStatBonus, skillSlots, unlockedSkills, type SkillId } from './talents';
 
 /** Gelernte Talente und ausgerüstete Fähigkeiten des Helden (bereinigt); ohne gespeicherte Auswahl: freigeschaltete der Reihe nach */
@@ -39,7 +41,13 @@ export function heroStatsFor(game: GameState, hero: Hero, purchases: string[], l
   const base = heroStats(game.level.level, loadout, (id) => worn.get(id) ?? null, (id) => levels.get(id) ?? 0);
   const t = heroTalents(hero, game.level.level);
   const b = talentStatBonus(t.talents);
-  return { atk: Math.round(base.atk * (1 + b.atk)), def: Math.round(base.def * (1 + b.def)), hp: Math.round(base.hp * (1 + b.hp)), kit: kitFor(t.talents, t.skills) };
+  const aff = affixMods(Object.values(loadout), forgeLog);
+  return {
+    atk: Math.round(base.atk * (1 + b.atk + (aff.atk ?? 0))),
+    def: Math.round(base.def * (1 + b.def)),
+    hp: Math.round(base.hp * (1 + b.hp + (aff.hp ?? 0))),
+    kit: kitFor(t.talents, t.skills, aff, weaponInterval(weaponById(loadout.main))),
+  };
 }
 
 /** Lücken in der Ausrüstung (für die Kampf-Analyse): leere Plätze, keine Waffe, Schmiede möglich */

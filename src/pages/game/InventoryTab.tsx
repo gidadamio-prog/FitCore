@@ -5,13 +5,16 @@ import { ItemIcon } from '@/components/rpg/Visuals';
 import { useSettings } from '@/hooks/data';
 import { equipArmorSet, equipToHero } from '@/data/arena';
 import { sfx } from '@/audio/sfx';
-import { dismantleCheck, dismantleItem, isUnique, upgradeItem } from '@/data/forgeRepo';
+import { dismantleCheck, dismantleItem, isUnique, reforgeItem, upgradeItem } from '@/data/forgeRepo';
 import { MATS, MAX_FORGE_LEVEL, canAfford, dismantleGain, forgeLevels, matBalance, matText, upgradeCost, type Mat, type Mats } from '@/domain/forge';
 import { confirmDialog } from '@/stores/ui';
-import { gearExtra } from '@/domain/gear';
+import { gearExtra, heroStatsFor } from '@/domain/gear';
+import { AFFIXES, affixById, affixOf, affixText, affixValue, itemTier, knownRecipes, recipeId, recipeStat, reforgeCost, type AffixStat } from '@/domain/affixes';
+import { RecipeScroll } from '@/components/rpg/RecipeScroll';
+import type { ForgeEvent } from '@/domain/forge';
 import { RARITY_COLOR, RARITY_LABEL, RARITIES, SLOTS, inventory, normalizeLoadout, type OwnedItem, type SlotId } from '@/domain/equipment';
 import { ARMOR_CLASS_LABEL, ARMOR_SETS, bonusText, setBonuses } from '@/domain/armor';
-import { artById, weaponById, weaponStats } from '@/domain/weapons';
+import { artById, speedLabel, weaponById, weaponInterval } from '@/domain/weapons';
 import { itemStats } from '@/domain/combat';
 import type { GameState } from '@/domain/gamification';
 import { toast } from '@/stores/ui';
@@ -104,12 +107,15 @@ export function InventoryTab({ game }: { game: GameState }) {
         <div className="mt-1 text-center text-[11px] text-muted">{fmt(Math.round((owned.length / Math.max(1, inv.length)) * 100))} % der Sammlung</div>
       </Card>
 
+      {hero && <CombatStats game={game} />}
+
       <Card data-testid="forge-card">
         <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
           <Hammer className="h-4 w-4 text-gold" /> Schmiede
         </div>
         <MatRow have={mats} />
-        <p className="mt-2 text-[11px] text-muted">Tippe ein Teil an, um es zu verbessern (+1 bis +10, je Stufe +6 % Angriff bzw. Abwehr, ohne Fehlschlag) oder Überzähliges zu zerlegen. Material gibt es bei Siegen, aus Truhen und von Bossen auf der Weltkarte.</p>
+        <p className="mt-2 text-[11px] text-muted">Tippe ein Teil an, um es zu verbessern (+1 bis +10, je Stufe +6 % auf die festen Werte, ohne Fehlschlag), seine variable Eigenschaft umzuschmieden oder Überzähliges zu zerlegen. Material und Rezepte gibt es bei Siegen, aus Truhen und von Bossen auf der Weltkarte.</p>
+        <RecipeBook known={knownRecipes(worldLog)} />
       </Card>
 
       <div className="space-y-2">
@@ -175,6 +181,8 @@ export function InventoryTab({ game }: { game: GameState }) {
           canEquip={!!hero}
           level={levels.get(current.def.id) ?? 0}
           mats={mats}
+          forgeLog={forgeLog}
+          recipes={knownRecipes(worldLog)}
           dismantleBlock={dismantleCheck(current.def.id, settings, equipped)}
           onClose={() => setOpen(null)}
         />
@@ -183,9 +191,9 @@ export function InventoryTab({ game }: { game: GameState }) {
   );
 }
 
-function ItemSheet({ o, game, equipped, owned, canEquip, level, mats, dismantleBlock, onClose }: { o: OwnedItem; game: GameState; equipped: boolean; owned: OwnedItem[]; canEquip: boolean; level: number; mats: Record<Mat, number>; dismantleBlock: string | null; onClose: () => void }) {
+function ItemSheet({ o, game, equipped, owned, canEquip, level, mats, forgeLog, recipes, dismantleBlock, onClose }: { o: OwnedItem; game: GameState; equipped: boolean; owned: OwnedItem[]; canEquip: boolean; level: number; mats: Record<Mat, number>; forgeLog: ForgeEvent[]; recipes: string[]; dismantleBlock: string | null; onClose: () => void }) {
   const r = o.worn ?? o.unlocked;
-  const st = o.worn ? itemStats(o.def.id, o.worn, level) : o.def.source.kind === 'weapon' ? weaponStats(weaponById(o.def.id)!) : itemStats(o.def.id, 'common');
+  const st: { atk?: number; def?: number; hp?: number } = o.worn ? itemStats(o.def.id, o.worn, level) : itemStats(o.def.id, 'common');
   const next = o.worn && level < MAX_FORGE_LEVEL ? itemStats(o.def.id, o.worn, level + 1) : null;
   const cost = level < MAX_FORGE_LEVEL ? upgradeCost(level + 1, isUnique(o.def.id)) : null;
   const set = o.def.source.kind === 'armor' ? ARMOR_SETS[o.def.source.setIdx]! : null;
@@ -205,9 +213,21 @@ function ItemSheet({ o, game, equipped, owned, canEquip, level, mats, dismantleB
             {r && <div style={{ color: RARITY_COLOR[r] }}>{RARITY_LABEL[r]}</div>}
           </div>
         </div>
-        <div className="flex gap-2 text-sm" data-testid="item-stats">
+        <div className="flex flex-wrap gap-2 text-sm" data-testid="item-stats">
           {st.atk != null && <Badge>Angriff +{st.atk}</Badge>}
-          {st.def != null && <Badge>Abwehr +{st.def}</Badge>}
+          {st.def != null && <Badge>Verteidigung +{st.def}</Badge>}
+          {st.hp != null && <Badge>Leben +{st.hp}</Badge>}
+          {o.def.source.kind === 'weapon' && o.def.slot === 'main' && (
+            <Badge>
+              Tempo {weaponInterval(weaponById(o.def.id)).toLocaleString('de-DE')} s · {speedLabel(weaponInterval(weaponById(o.def.id)))}
+            </Badge>
+          )}
+        </div>
+        <div className="flex items-center gap-2 rounded-xl bg-gold/10 px-3 py-2 text-sm" data-testid="item-affix">
+          <span className="text-[11px] uppercase tracking-wide text-muted">Variabel</span>
+          <span className="font-semibold" style={{ color: affixById(affixOf(o.def.id, forgeLog).stat)!.color }}>
+            {affixText(affixOf(o.def.id, forgeLog), itemTier(o.def.id))}
+          </span>
         </div>
         {set && (
           <div className="rounded-xl bg-fg/[0.04] p-3 text-xs">
@@ -295,6 +315,7 @@ function ItemSheet({ o, game, equipped, owned, canEquip, level, mats, dismantleB
             ) : (
               <p className="text-xs text-gold">Meisterhaft geschmiedet – höchste Stufe erreicht.</p>
             )}
+            <Reforge id={o.def.id} name={o.def.name} game={game} mats={mats} forgeLog={forgeLog} recipes={recipes} />
             <div className="mt-3 border-t pt-2">
               {dismantleBlock ? (
                 <p className="text-[11px] text-muted">{dismantleBlock}</p>
@@ -344,5 +365,127 @@ export function MatRow({ have, need }: { have: Record<Mat, number>; need?: Mats 
         );
       })}
     </div>
+  );
+}
+
+/** Umschmieden: variable Eigenschaft mit einem gelernten Rezept neu setzen (Höhe wird gewürfelt) */
+function Reforge({ id, name, game, mats, forgeLog, recipes }: { id: string; name: string; game: GameState; mats: Record<Mat, number>; forgeLog: ForgeEvent[]; recipes: string[] }) {
+  const cur = affixOf(id, forgeLog);
+  const tier = itemTier(id);
+  const known = recipes.map(recipeStat).filter((x): x is AffixStat => !!x);
+  const [pick, setPick] = useState<AffixStat | null>(null);
+  const cost = reforgeCost(tier);
+  return (
+    <div className="mt-3 border-t pt-2" data-testid="reforge-section">
+      <div className="mb-1 text-sm font-semibold">Umschmieden</div>
+      {known.length === 0 ? (
+        <p className="text-[11px] text-muted">Dafür brauchst du ein Rezept – sie fallen bei Elite-Siegen, aus Truhen und von Bossen.</p>
+      ) : (
+        <>
+          <p className="mb-2 text-[11px] text-muted">Wähle ein Rezept: Die variable Eigenschaft wird ersetzt und ihre Höhe neu gewürfelt (±20 %).</p>
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {known.map((st) => {
+              const d = affixById(st)!;
+              const lo = affixValue(st, tier, 0);
+              const hi = affixValue(st, tier, 1);
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  aria-pressed={pick === st}
+                  onClick={() => setPick(st)}
+                  className={cn('flex items-center gap-1 rounded-full border px-2 py-1 text-xs', pick === st ? 'border-gold bg-gold/15' : 'border-transparent bg-fg/[0.05]')}
+                  data-testid={`reforge-pick-${st}`}
+                >
+                  <RecipeScroll stat={st} size={22} />
+                  {d.label} {d.minus ? '−' : '+'}
+                  {lo.toLocaleString('de-DE')}–{hi.toLocaleString('de-DE')} %{cur.stat === st ? ' (neu würfeln)' : ''}
+                </button>
+              );
+            })}
+          </div>
+          <MatRow have={mats} need={cost} />
+          <Button
+            className="mt-2 w-full"
+            variant="secondary"
+            disabled={!pick || !canAfford(mats, cost)}
+            data-testid="reforge-go"
+            onClick={async () => {
+              if (!pick) return;
+              try {
+                const r = await reforgeItem(id, pick, game);
+                sfx('anvil', 2);
+                toast(`${name}: ${affixText(r, tier)}`, 'success');
+              } catch (e) {
+                toast((e as Error).message, 'error');
+              }
+            }}
+          >
+            <Hammer className="h-4 w-4" /> Umschmieden
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Alle Rezepte: gefundene farbig, fehlende als Umriss */
+function RecipeBook({ known }: { known: string[] }) {
+  return (
+    <div className="mt-3" data-testid="recipe-book">
+      <div className="mb-1 text-xs font-semibold">
+        Rezeptbuch · {known.length}/{AFFIXES.length}
+      </div>
+      <div className="grid grid-cols-5 gap-1">
+        {AFFIXES.map((a) => {
+          const has = known.includes(recipeId(a.id));
+          return (
+            <div key={a.id} className="flex flex-col items-center text-center" title={has ? `Rezept: ${a.recipe} (${a.label})` : 'Noch nicht gefunden'}>
+              <RecipeScroll stat={a.id} size={52} locked={!has} />
+              <span className={cn('text-[9px] leading-tight', has ? 'text-fg' : 'text-muted')}>{has ? a.label : '???'}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Alle Kampfwerte auf einen Blick (feste Werte, Talente und variable Eigenschaften zusammen) */
+function CombatStats({ game }: { game: GameState }) {
+  const { hero, purchases, armorLoot, forgeLog } = useSettings();
+  if (!hero) return null;
+  const st = heroStatsFor(game, hero, purchases, armorLoot, forgeLog);
+  const k = st.kit!;
+  const pct = (v: number) => `${Math.round(v * 1000) / 10} %`;
+  const rows: [string, string][] = [
+    ['Angriff', fmt(st.atk)],
+    ['Verteidigung', fmt(st.def)],
+    ['Leben', fmt(st.hp)],
+    ['Angriffstempo', `${(Math.round(k.interval * (1 - k.haste) * 100) / 100).toLocaleString('de-DE')} s`],
+    ['Magieresistenz', pct(k.res)],
+    ['Krit-Chance', pct(0.1 + k.crit)],
+    ['Krit-Schaden', `×${(Math.round((1.5 + k.critDmg) * 100) / 100).toLocaleString('de-DE')}`],
+    ['Ausweichen', pct(k.dodge)],
+    ['Lebensraub', pct(k.leech)],
+    ['Fähigkeitsschaden', `+${pct(k.skill)}`],
+    ['Abklingzeit', `−${pct(k.cdr)}`],
+  ];
+  return (
+    <Card data-testid="combat-stats">
+      <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
+        <Swords className="h-4 w-4 text-gold" /> Kampfwerte
+      </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+        {rows.map(([l, v]) => (
+          <div key={l} className="flex justify-between gap-2">
+            <dt className="text-muted">{l}</dt>
+            <dd className="tabular-nums" data-testid={`cs-${l}`}>
+              {v}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
   );
 }

@@ -41,18 +41,19 @@ describe('Talentbaum', () => {
     for (const n of TALENT_TREE) for (const l of n.links) expect(talentById(l)!.links, `${n.id}→${l}`).toContain(n.id);
     expect(depths().size).toBe(TALENT_TREE.length);
   });
-  it('je Klasse 3 Fähigkeiten (Tiefe 3/8/12, Stufe 1/15/35) und ein Schlussstein (Tiefe 16, Stufe 55)', () => {
+  it('je Klasse 4 Fähigkeiten (Tiefe 3/6/8/12, Stufe 1/10/15/35, eine davon Reaktion) und ein Schlussstein (Tiefe 16, Stufe 55)', () => {
     const d = depths();
     for (const c of TALENT_CLASSES) {
       const nodes = TALENT_TREE.filter((n) => n.cls.length === 1 && n.cls[0] === c.id);
       const sk = nodes.filter((n) => n.skill).sort((a, b) => d.get(a.id)! - d.get(b.id)!);
-      expect(sk.map((n) => d.get(n.id))).toEqual([3, 8, 12]);
-      expect(sk.map((n) => n.minLevel)).toEqual([1, 15, 35]);
+      expect(sk.map((n) => d.get(n.id))).toEqual([3, 6, 8, 12]);
+      expect(sk.map((n) => n.minLevel)).toEqual([1, 10, 15, 35]);
       const k = nodes.find((n) => n.keystone)!;
       expect(d.get(k.id)).toBe(16);
       expect(k.minLevel).toBe(55);
     }
-    expect(SKILLS.length).toBe(18);
+    expect(SKILLS.length).toBe(24);
+    expect(SKILLS.filter((x) => x.tier === 'r')).toHaveLength(6);
     expect(KEYSTONES.length).toBe(6);
   });
   it('Punkte und Plätze: Stufe + 1 Punkte, 3 Plätze, ab Stufe 50 vier; bis Stufe 75 reicht es für rund die Hälfte', () => {
@@ -93,11 +94,40 @@ describe('Fähigkeiten im Kampf', () => {
   const strong: Stats = { atk: 60, def: 20, hp: 800 };
   const foe = foeFor('sobekdelta', 'elite', 'Priester');
   const withSkills = (skills: SkillId[], keystones: string[] = []) => ({ ...strong, kit: { ...kitFor([], skills), keystones: keystones as never } });
-  it('Eröffnungen und Abklingzeiten: Meteor in Runde 1, Feuerball jede 3. Runde', () => {
-    const f = simulateFight({ ...withSkills(['meteor', 'feuerball']), hp: 5000 }, { ...foe, hp: 5000 }, 's1');
-    const hero = f.blows.filter((b) => b.by === 'hero');
+  it('Zeitachse: Meteor als Eröffnung, Feuerball alle 3,5 s, Waffentempo bestimmt die Angriffe', () => {
+    const f = simulateFight({ ...withSkills(['meteor', 'feuerball']), hp: 5000 }, { ...foe, hp: 50000 }, 's1');
+    const hero = f.blows.filter((b) => b.by === 'hero' && b.skill);
     expect(hero[0]!.skill).toBe('Meteor');
-    expect(hero.filter((b) => b.skill === 'Feuerball').length).toBeGreaterThanOrEqual(2);
+    expect(hero[0]!.t).toBeCloseTo(0.5, 2);
+    const fb = f.skills!.find((x) => x.id === 'feuerball')!;
+    expect(fb.cd).toBe(3.5);
+    for (let i = 1; i < fb.casts.length; i++) expect(fb.casts[i]! - fb.casts[i - 1]!).toBeGreaterThanOrEqual(3.5 - 0.01);
+    expect(f.duration).toBeLessThanOrEqual(60);
+    // schnelle Waffe: mehr, aber kleinere Treffer
+    const fast = simulateFight({ ...strong, hp: 5000, kit: { ...kitFor([], []), interval: 1 } }, { ...foe, hp: 50000 }, 'w');
+    const slow = simulateFight({ ...strong, hp: 5000, kit: { ...kitFor([], []), interval: 2.2 } }, { ...foe, hp: 50000 }, 'w');
+    const n = (r: typeof fast) => r.blows.filter((b) => b.by === 'hero').length;
+    expect(n(fast)).toBeGreaterThan(n(slow) * 1.8);
+    expect(Math.abs(fast.dealt - slow.dealt) / slow.dealt).toBeLessThan(0.25);
+  });
+  it('Schadensarten: Magie geht durch Magieresistenz, nicht durch Verteidigung', () => {
+    const armored = { ...foe, def: 400, res: 0, hp: 50000 };
+    const warded = { ...foe, def: 0, res: 0.6, hp: 50000 };
+    const mage = { ...strong, hp: 9000, kit: kitFor([], ['feuerball']) };
+    const fbDmg = (f: typeof foe) => simulateFight(mage, f, 'm').blows.filter((b) => b.skill === 'Feuerball').reduce((a, b) => a + b.dmg, 0);
+    expect(fbDmg(armored)).toBeGreaterThan(fbDmg(warded));
+  });
+  it('Reaktionen: Toxische Explosion verbraucht das Gift, Nachsetzen folgt auf Wuchtschlag – höchstens einmal pro Sekunde', () => {
+    const big = { ...foe, hp: 90000 };
+    const tox = simulateFight({ ...strong, hp: 9000, kit: kitFor([], ['giftklinge', 'toxische-explosion']) }, big, 't');
+    const boom = tox.blows.filter((b) => b.skill === 'Toxische Explosion');
+    expect(boom.length).toBeGreaterThan(0);
+    for (let i = 1; i < boom.length; i++) expect(boom[i]!.t - boom[i - 1]!.t).toBeGreaterThanOrEqual(1);
+    const war = simulateFight({ ...strong, hp: 9000, kit: kitFor([], ['wuchtschlag', 'nachsetzen']) }, big, 'n');
+    const wucht = war.blows.filter((b) => b.skill === 'Wuchtschlag').map((b) => b.t);
+    const nach = war.blows.filter((b) => b.skill === 'Nachsetzen').map((b) => b.t);
+    expect(nach.length).toBe(wucht.length);
+    expect(nach).toEqual(wucht);
   });
   it('Gift tickt, Heiliges Licht heilt einmal, Schattenschritt weicht aus, Unbeugsam rettet einmal', () => {
     const poison = simulateFight(withSkills(['giftklinge']), { ...foe, hp: 5000 }, 's2');
@@ -124,8 +154,8 @@ describe('Fähigkeiten im Kampf', () => {
   it('Referenz-Ausbau rüstet die freigeschalteten Fähigkeiten aus', () => {
     expect(typicalBuild('magier', 2).skills).toEqual(['feuerball']);
     expect(typicalBuild('magier', 40).skills).toEqual(['feuerball', 'frostnova', 'meteor']);
-    // ab Stufe 50 vier Plätze: der Weg führt über die Brücke zum Nachbarn (Hexenmeister)
-    expect(typicalBuild('magier', 60).skills).toEqual(['feuerball', 'frostnova', 'meteor', 'fluch']);
+    // ab Stufe 50 vier Plätze: eigene Reaktion vor den Fähigkeiten des Nachbarn
+    expect(typicalBuild('magier', 60).skills).toEqual(['feuerball', 'frostnova', 'meteor', 'kettenblitz']);
     expect(referenceBuild(11, 'assassine').kit!.keystones).toContain('todesmal');
   });
 });

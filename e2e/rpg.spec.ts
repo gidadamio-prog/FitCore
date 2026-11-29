@@ -72,7 +72,7 @@ test('RPG: Held erschaffen, Feldzug, Teilen-Link, Rivale per Link, Rangliste, Ma
   await page.getByTestId('open-regions').click();
   const regions = page.getByRole('dialog', { name: 'Regionen und Bosse' });
   await expect(regions.getByTestId('boss-name')).toHaveText('Vercingetorix');
-  await expect(regions.getByTestId('boss-hp')).toContainText('199 / 199 LP'); // Bosse nur im direkten Kampf
+  await expect(regions.getByTestId('boss-hp')).toContainText('235 / 235 LP'); // Bosse nur im direkten Kampf
   await expect(regions.getByTestId('province-current')).toHaveCount(1);
   await expect(regions.getByTestId('duel')).toBeVisible();
   await page.keyboard.press('Escape');

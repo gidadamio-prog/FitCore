@@ -27,7 +27,7 @@ test('AK-116 Inventar: Sammlung mit Zählern, Filter, Details, fehlende Teile mi
   await expect(tab.getByTestId('inv-grid').locator('li')).toHaveCount(1);
   await tab.getByTestId('inv-tile-waffe-schild-00').click();
   await expect(page.getByTestId('item-sheet')).toContainText('Schild I');
-  await expect(page.getByTestId('item-stats')).toContainText('Abwehr +4');
+  await expect(page.getByTestId('item-stats')).toContainText('Verteidigung +4');
   await expect(page.getByTestId('item-sheet')).toContainText('angelegt');
   // Schmiede: noch kein Material, angelegte Teile nicht zerlegbar
   await expect(page.getByTestId('forge-level')).toHaveText('+0 / +10');

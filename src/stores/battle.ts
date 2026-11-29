@@ -7,6 +7,8 @@ export interface ChestResult {
   denare: number;
   mats?: Mats;
   pity?: boolean;
+  /** gefundenes Schmiede-Rezept */
+  recipe?: string;
 }
 
 /** Nach Training oder abgeschlossener Mahlzeit: kurze Bilanz mit neu verdienten Aktionspunkten. */

@@ -7,6 +7,7 @@ import { analyseDefeat, foeFor, simulateFight, stagesCrossed, type FightAnalysis
 import { gearGaps, heroStatsFor, trainedToday } from '@/domain/gear';
 import { badgeTiers, bossOfRegionId } from '@/domain/equipment';
 import { pickWeapon, weaponLootIds } from '@/domain/weapons';
+import { knownRecipes, rollRecipe } from '@/domain/affixes';
 import { PITY, addMats, dismantled, matBalance, effectiveLists, lootDrought, matsFor, type Mats } from '@/domain/forge';
 import {
   AP_COST,
@@ -89,6 +90,8 @@ export interface FightOutcome {
   stages?: string[];
   /** Für die Kampf-Analyse bei Niederlage */
   analysis?: FightAnalysis;
+  /** gefundenes Schmiede-Rezept */
+  recipe?: string;
 }
 
 /** Besitz nach Zerlegen (zerlegte Teile können wieder fallen) */
@@ -145,6 +148,7 @@ export async function fight(nodeId: string, game: GameState): Promise<FightOutco
   let denare = 0;
   let mats: Mats = {};
   let pity = false;
+  let recipe: string | undefined;
   if (result.won) {
     const src = n.type === 'elite' ? 'elite' : 'gegner';
     loot = rollLoot(`${nodeId}|${at}`, n.type === 'elite' ? 1 : 0, lootCtx(game, s, state), n.type === 'elite' ? 0 : 0.4, lootSets(ri, src));
@@ -152,13 +156,14 @@ export async function fight(nodeId: string, game: GameState): Promise<FightOutco
     ({ loot, pity } = withPity(loot, log, `${nodeId}|${at}`, game, s, state, ri, src));
     denare = Math.round((n.type === 'elite' ? 20 : 5) * (1 + ri * 0.3) * (1 + hash(at)));
     mats = matsFor(src, ri, `${nodeId}|${at}`);
+    recipe = rollRecipe(`${nodeId}|${at}`, src, knownRecipes(log));
   } else {
     // Trostpreis: Lehrgeld zahlt sich ein wenig aus
     denare = Math.round(((n.type === 'elite' ? 20 : 5) * (1 + ri * 0.3) * (1 + hash(at))) / 4);
     mats = n.type === 'elite' ? { eisen: 1, silber: 1 } : { eisen: 1 };
   }
-  await append(log, { k: 'fight', at, date: d, node: nodeId, ap: cost, won: result.won, loot, denare, mats }, loot);
-  return { foe, hero, result, loot, denare, mats, pity, kampfgeist: kg, regionName: REGIONS[ri]!.name, consolation: !result.won, analysis: result.won ? undefined : analysis(game, s, ri, hero, kg, result.form) };
+  await append(log, { k: 'fight', at, date: d, node: nodeId, ap: cost, won: result.won, loot, denare, mats, ...(recipe ? { recipe } : {}) }, loot);
+  return { foe, hero, result, loot, denare, mats, pity, kampfgeist: kg, regionName: REGIONS[ri]!.name, consolation: !result.won, analysis: result.won ? undefined : analysis(game, s, ri, hero, kg, result.form), recipe };
 }
 
 export async function openChest(nodeId: string, game: GameState) {
@@ -174,8 +179,9 @@ export async function openChest(nodeId: string, game: GameState) {
   const { loot, pity } = withPity(rolled, log, `${nodeId}|${at}`, game, s, state, ri, 'truhe');
   const denare = Math.round((loot.length ? 10 : 30) * (1 + ri * 0.3) * (1 + hash(at)));
   const mats = matsFor('truhe', ri, `${nodeId}|${at}`);
-  await append(log, { k: 'chest', at, date: today(), node: nodeId, ap: AP_COST.chest, loot, denare, mats }, loot);
-  return { loot, denare, mats, pity };
+  const recipe = rollRecipe(`${nodeId}|${at}`, 'truhe', knownRecipes(log));
+  await append(log, { k: 'chest', at, date: today(), node: nodeId, ap: AP_COST.chest, loot, denare, mats, ...(recipe ? { recipe } : {}) }, loot);
+  return { loot, denare, mats, pity, recipe };
 }
 
 /** Belagerung: ein Angriff pro Tag, höchstens ein Viertel der Boss-LP. */
@@ -205,8 +211,9 @@ export async function siege(nodeId: string, game: GameState): Promise<FightOutco
   let mats = matsFor(killed ? 'boss' : 'belagerung', ri, `${nodeId}|${at}`);
   for (const st of stages) mats = addMats(mats, st.at < 0.5 ? { silber: 1, gold: 1 } : { silber: 1 });
   denare = Math.round(denare);
-  await append(log, { k: 'siege', at, date: d, node: nodeId, ap: AP_COST.siege, dmg: result.dealt, killed, loot, denare, mats }, loot);
+  const recipe = killed ? rollRecipe(`${nodeId}|${at}`, 'boss', knownRecipes(log)) : undefined;
+  await append(log, { k: 'siege', at, date: d, node: nodeId, ap: AP_COST.siege, dmg: result.dealt, killed, loot, denare, mats, ...(recipe ? { recipe } : {}) }, loot);
   // Analyse auch bei Belagerungen, die deutlich unter dem möglichen Tagesschaden blieben
   const weak = !killed && result.dealt < Math.ceil(foe.hp * 0.25) * 0.6;
-  return { foe, hero, result, loot, denare, mats, kampfgeist: kg, regionName: r.name, bossHpMax: foe.hp, killed, stages: stages.map((st) => `${st.name} (${Math.round(st.at * 100)} %)`), analysis: weak ? analysis(game, s, ri, hero, kg, result.form) : undefined };
+  return { foe, hero, result, loot, denare, mats, kampfgeist: kg, regionName: r.name, bossHpMax: foe.hp, killed, stages: stages.map((st) => `${st.name} (${Math.round(st.at * 100)} %)`), analysis: weak ? analysis(game, s, ri, hero, kg, result.form) : undefined, recipe };
 }

@@ -28,6 +28,12 @@ import {
   Zap,
   Crown,
   Crosshair,
+  ChevronsRight,
+  Gavel,
+  CloudLightning,
+  Bomb,
+  Copy,
+  Flame as FlameAlt,
   type LucideIcon,
 } from 'lucide-react';
 import type { KeystoneId, SkillId, TalentClassId } from '@/domain/talents';
@@ -60,6 +66,12 @@ export const SKILL_ICON: Record<SkillId, LucideIcon> = {
   mehrfachschuss: ArrowUpRight,
   falle: Fence,
   'gezielter-schuss': Target,
+  nachsetzen: ChevronsRight,
+  richturteil: Gavel,
+  kettenblitz: CloudLightning,
+  fluchbrand: FlameAlt,
+  'toxische-explosion': Bomb,
+  doppelschuss: Copy,
 };
 
 export const KEYSTONE_ICON: Record<KeystoneId, LucideIcon> = {

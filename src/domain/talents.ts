@@ -14,9 +14,15 @@ export interface Mods {
   dodge?: number;
   leech?: number;
   skill?: number;
+  /** Magieresistenz (Anteil magischen Schadens, der abprallt) */
+  res?: number;
+  /** Angriffstempo: Zeit zwischen Angriffen −x */
+  haste?: number;
+  /** Abklingzeit der Fähigkeiten −x */
+  cdr?: number;
 }
 export type ModKey = keyof Mods;
-export const MOD_KEYS: ModKey[] = ['atk', 'def', 'hp', 'crit', 'critDmg', 'dodge', 'leech', 'skill'];
+export const MOD_KEYS: ModKey[] = ['atk', 'def', 'hp', 'crit', 'critDmg', 'dodge', 'leech', 'skill', 'res', 'haste', 'cdr'];
 export const MOD_LABEL: Record<ModKey, string> = {
   atk: 'Angriff',
   def: 'Verteidigung',
@@ -26,11 +32,14 @@ export const MOD_LABEL: Record<ModKey, string> = {
   dodge: 'Ausweichen',
   leech: 'Lebensraub',
   skill: 'Fähigkeitsschaden',
+  res: 'Magieresistenz',
+  haste: 'Angriffstempo',
+  cdr: 'Abklingzeit',
 };
 
 export function modsText(m: Mods) {
   return MOD_KEYS.filter((k) => m[k])
-    .map((k) => `${m[k]! > 0 ? '+' : ''}${Math.round(m[k]! * 1000) / 10} % ${MOD_LABEL[k]}`)
+    .map((k) => `${k === 'cdr' ? '−' : m[k]! > 0 ? '+' : ''}${Math.abs(Math.round(m[k]! * 1000) / 10)} % ${MOD_LABEL[k]}`)
     .join(' · ');
 }
 
@@ -48,11 +57,11 @@ export interface TalentClass {
 // Reihenfolge = Ring im Uhrzeigersinn; Nachbarn teilen sich Brücken
 export const TALENT_CLASSES: TalentClass[] = [
   { id: 'krieger', name: 'Krieger', angle: -90, color: '#c0392b', motto: 'Stahl, Wut und ein langer Atem.', small: { atk: 0.02, hp: 0.02 } },
-  { id: 'paladin', name: 'Paladin', angle: -30, color: '#d4a64a', motto: 'Schild des Glaubens, Hammer des Rechts.', small: { def: 0.025, hp: 0.02, atk: 0.01 } },
-  { id: 'magier', name: 'Magier', angle: 30, color: '#3b7dd8', motto: 'Feuer, Frost und reine Arkanmacht.', small: { skill: 0.04, atk: 0.01 } },
+  { id: 'paladin', name: 'Paladin', angle: -30, color: '#d4a64a', motto: 'Schild des Glaubens, Hammer des Rechts.', small: { def: 0.025, hp: 0.02, atk: 0.015 } },
+  { id: 'magier', name: 'Magier', angle: 30, color: '#3b7dd8', motto: 'Feuer, Frost und reine Arkanmacht.', small: { skill: 0.06, atk: 0.01 } },
   { id: 'hexer', name: 'Hexenmeister', angle: 90, color: '#7d3cb5', motto: 'Flüche, Seelen und geliehenes Leben.', small: { leech: 0.01, skill: 0.03, hp: 0.015 } },
   { id: 'assassine', name: 'Assassine', angle: 150, color: '#4a4a4a', motto: 'Ein Schatten, ein Stich, kein Zeuge.', small: { atk: 0.01, crit: 0.01, critDmg: 0.04 } },
-  { id: 'waldlaeufer', name: 'Waldläufer', angle: 210, color: '#2f7d5b', motto: 'Pfeil, Falle und das Auge des Falken.', small: { atk: 0.02, dodge: 0.01, crit: 0.005 } },
+  { id: 'waldlaeufer', name: 'Waldläufer', angle: 210, color: '#2f7d5b', motto: 'Pfeil, Falle und das Auge des Falken.', small: { atk: 0.02, haste: 0.01, crit: 0.005 } },
 ];
 export const talentClass = (id: TalentClassId) => TALENT_CLASSES.find((c) => c.id === id)!;
 
@@ -88,7 +97,13 @@ export type SkillId =
   | 'schattenschritt'
   | 'mehrfachschuss'
   | 'falle'
-  | 'gezielter-schuss';
+  | 'gezielter-schuss'
+  | 'nachsetzen'
+  | 'richturteil'
+  | 'kettenblitz'
+  | 'fluchbrand'
+  | 'toxische-explosion'
+  | 'doppelschuss';
 
 export type KeystoneId = 'unbeugsam' | 'vergeltung' | 'ueberladung' | 'dunkler-pakt' | 'todesmal' | 'tierbegleiter';
 
@@ -96,29 +111,38 @@ export interface Skill {
   id: SkillId;
   name: string;
   cls: TalentClassId;
-  tier: 1 | 2 | 3;
+  /** 1–3 = Rang im Zweig, 'r' = Reaktion (löst auf eine Bedingung aus, 1 s Sperre) */
+  tier: 1 | 2 | 3 | 'r';
+  /** Schadensart */
+  type?: 'phys' | 'magie';
   text: string;
 }
 
 export const SKILLS: Skill[] = [
-  { id: 'wuchtschlag', name: 'Wuchtschlag', cls: 'krieger', tier: 1, text: 'Jede 3. Runde ein Schlag mit 200 % Schaden.' },
+  { id: 'wuchtschlag', name: 'Wuchtschlag', cls: 'krieger', tier: 1, type: 'phys', text: 'Alle 4,5 s ein Schlag mit 200 % physischem Schaden.' },
+  { id: 'nachsetzen', name: 'Nachsetzen', cls: 'krieger', tier: 'r', type: 'phys', text: 'Reaktion: Nach jeder physischen Fähigkeit folgt ein Hieb mit 100 % (1 s Sperre).' },
   { id: 'kriegsschrei', name: 'Kriegsschrei', cls: 'krieger', tier: 2, text: 'Kampfbeginn: Gegner-Angriff −20 %, dein Angriff +10 %.' },
-  { id: 'wirbelwind', name: 'Wirbelwind', cls: 'krieger', tier: 3, text: 'Jede 4. Runde drei Hiebe mit je 80 % Schaden.' },
-  { id: 'schildschlag', name: 'Schildschlag', cls: 'paladin', tier: 1, text: 'Jede 3. Runde 140 % Schaden – der Gegner ist betäubt und setzt aus.' },
-  { id: 'heiliges-licht', name: 'Heiliges Licht', cls: 'paladin', tier: 2, text: 'Einmal pro Kampf unter 40 % Leben: heilt 35 % deiner Lebenspunkte und trifft den Gegner mit 80 % ohne Verteidigung.' },
-  { id: 'goettlicher-schild', name: 'Göttlicher Schild', cls: 'paladin', tier: 3, text: 'Kampfbeginn: Schild über 30 % deiner Lebenspunkte, der Schaden schluckt.' },
-  { id: 'feuerball', name: 'Feuerball', cls: 'magier', tier: 1, text: 'Jede 3. Runde 170 % Schaden, ignoriert Verteidigung.' },
-  { id: 'frostnova', name: 'Frostnova', cls: 'magier', tier: 2, text: 'Runde 2 und jede 4.: 80 % Schaden ohne Verteidigung, der Gegner erstarrt und setzt aus.' },
-  { id: 'meteor', name: 'Meteor', cls: 'magier', tier: 3, text: 'Eröffnung: 220 % Schaden, ignoriert Verteidigung.' },
-  { id: 'fluch', name: 'Fluch der Schwäche', cls: 'hexer', tier: 1, text: 'Kampfbeginn: Gegner-Verteidigung −30 %, Gegner-Angriff −10 %.' },
-  { id: 'lebensentzug', name: 'Lebensentzug', cls: 'hexer', tier: 2, text: 'Jede 3. Runde 130 % Schaden – du heilst dich um den vollen Betrag.' },
-  { id: 'seelenfeuer', name: 'Seelenfeuer', cls: 'hexer', tier: 3, text: 'Jede Runde brennt die Seele des Gegners: 40 % deines Angriffs ohne Verteidigung, die Hälfte heilt dich.' },
-  { id: 'hinterhalt', name: 'Hinterhalt', cls: 'assassine', tier: 1, text: 'Der erste Treffer ist immer kritisch und macht 250 % Schaden.' },
-  { id: 'giftklinge', name: 'Giftklinge', cls: 'assassine', tier: 2, text: 'Jeder Treffer vergiftet (bis 3-fach): je Stufe 30 % deines Angriffs pro Runde ohne Verteidigung.' },
+  { id: 'wirbelwind', name: 'Wirbelwind', cls: 'krieger', tier: 3, type: 'phys', text: 'Alle 5 s drei Hiebe mit je 90 % physischem Schaden.' },
+  { id: 'schildschlag', name: 'Schildschlag', cls: 'paladin', tier: 1, type: 'phys', text: 'Alle 4,5 s 150 % physischer Schaden – der Gegner ist 1,5 s betäubt.' },
+  { id: 'richturteil', name: 'Richturteil', cls: 'paladin', tier: 'r', type: 'magie', text: 'Reaktion: Wird der Gegner betäubt oder erstarrt, trifft ihn heiliges Licht mit 180 % magisch (1 s Sperre).' },
+  { id: 'heiliges-licht', name: 'Heiliges Licht', cls: 'paladin', tier: 2, type: 'magie', text: 'Einmal pro Kampf unter 40 % Leben: heilt 35 % deiner Lebenspunkte und trifft den Gegner mit 120 % magisch.' },
+  { id: 'goettlicher-schild', name: 'Göttlicher Schild', cls: 'paladin', tier: 3, text: 'Kampfbeginn: Schild über 40 % deiner Lebenspunkte, der Schaden schluckt – solange er hält, +10 % Schaden.' },
+  { id: 'feuerball', name: 'Feuerball', cls: 'magier', tier: 1, type: 'magie', text: 'Alle 3,5 s 220 % magischer Schaden.' },
+  { id: 'kettenblitz', name: 'Kettenblitz', cls: 'magier', tier: 'r', type: 'magie', text: 'Reaktion: Nach jedem kritischen magischen Treffer springt ein Blitz mit 120 % magisch über (1 s Sperre).' },
+  { id: 'frostnova', name: 'Frostnova', cls: 'magier', tier: 2, type: 'magie', text: 'Ab 1,5 s, dann alle 6 s: 120 % magisch, der Gegner erstarrt 1,8 s.' },
+  { id: 'meteor', name: 'Meteor', cls: 'magier', tier: 3, type: 'magie', text: 'Eröffnung, dann alle 18 s: 280 % magischer Schaden.' },
+  { id: 'fluch', name: 'Fluch der Schwäche', cls: 'hexer', tier: 1, text: 'Kampfbeginn: Gegner-Verteidigung und -Magieresistenz −30 %, Gegner-Angriff −10 %; der Fluch frisst jede Sekunde 6 % deines Angriffs (magisch).' },
+  { id: 'fluchbrand', name: 'Fluchbrand', cls: 'hexer', tier: 'r', type: 'magie', text: 'Reaktion: Triffst du einen verfluchten Gegner, brennt der Fluch mit 40 % magisch nach (1 s Sperre).' },
+  { id: 'lebensentzug', name: 'Lebensentzug', cls: 'hexer', tier: 2, type: 'magie', text: 'Alle 4,5 s 130 % magischer Schaden – du heilst dich um den vollen Betrag.' },
+  { id: 'seelenfeuer', name: 'Seelenfeuer', cls: 'hexer', tier: 3, type: 'magie', text: 'Jede Sekunde brennt die Seele des Gegners: 20 % deines Angriffs magisch, die Hälfte heilt dich.' },
+  { id: 'hinterhalt', name: 'Hinterhalt', cls: 'assassine', tier: 1, type: 'phys', text: 'Eröffnung, dann alle 10 s: sicher kritisch mit 250 % physischem Schaden.' },
+  { id: 'toxische-explosion', name: 'Toxische Explosion', cls: 'assassine', tier: 'r', type: 'magie', text: 'Reaktion: Liegt Gift mit 3 Stapeln auf dem Gegner, explodiert es – der ganze restliche Giftschaden ×1,5 sofort (1 s Sperre).' },
+  { id: 'giftklinge', name: 'Giftklinge', cls: 'assassine', tier: 2, text: 'Jeder Treffer vergiftet für 6 s (bis 3 Stapel): je Stapel 22 % deines Angriffs pro Sekunde (halbe Magieresistenz).' },
   { id: 'schattenschritt', name: 'Schattenschritt', cls: 'assassine', tier: 3, text: 'Jedem 3. Angriff weichst du sicher aus, dazu +10 % Ausweichen.' },
-  { id: 'mehrfachschuss', name: 'Mehrfachschuss', cls: 'waldlaeufer', tier: 1, text: 'Eröffnung und jede 4. Runde: drei Pfeile mit je 70 % Schaden.' },
-  { id: 'falle', name: 'Fallensteller', cls: 'waldlaeufer', tier: 2, text: 'Der Gegner tritt in eine Falle: setzt in Runde 1 aus, Verteidigung −15 %.' },
-  { id: 'gezielter-schuss', name: 'Gezielter Schuss', cls: 'waldlaeufer', tier: 3, text: 'Jede 3. Runde ein sicherer kritischer Treffer mit 220 % Schaden.' },
+  { id: 'mehrfachschuss', name: 'Mehrfachschuss', cls: 'waldlaeufer', tier: 1, type: 'phys', text: 'Eröffnung, dann alle 4,5 s: drei Pfeile mit je 80 % physischem Schaden.' },
+  { id: 'doppelschuss', name: 'Doppelschuss', cls: 'waldlaeufer', tier: 'r', type: 'phys', text: 'Reaktion: Nach jedem kritischen Treffer ein zweiter Pfeil mit 90 % (1 s Sperre).' },
+  { id: 'falle', name: 'Fallensteller', cls: 'waldlaeufer', tier: 2, text: 'Der Gegner tritt in eine Falle: erster Angriff 2 s später, Verteidigung −25 %, er blutet jede Sekunde mit 10 % deines Angriffs.' },
+  { id: 'gezielter-schuss', name: 'Gezielter Schuss', cls: 'waldlaeufer', tier: 3, type: 'phys', text: 'Alle 4,5 s ein sicherer kritischer Treffer mit 220 % physischem Schaden.' },
 ];
 export const skillById = (id: string) => SKILLS.find((s) => s.id === id);
 
@@ -134,9 +158,9 @@ export const KEYSTONES: Keystone[] = [
   { id: 'unbeugsam', name: 'Unbeugsam', cls: 'krieger', text: 'Einmal pro Kampf überlebst du einen tödlichen Treffer mit 1 Lebenspunkt. +10 % Leben.', mods: { hp: 0.1 } },
   { id: 'vergeltung', name: 'Vergeltung', cls: 'paladin', text: '25 % des erlittenen Schadens gehen an den Angreifer zurück. +8 % Verteidigung.', mods: { def: 0.08 } },
   { id: 'ueberladung', name: 'Arkane Überladung', cls: 'magier', text: 'Fähigkeiten +40 % Schaden, aber −10 % Leben.', mods: { skill: 0.4, hp: -0.1 } },
-  { id: 'dunkler-pakt', name: 'Dunkler Pakt', cls: 'hexer', text: '+12 % Lebensraub und +8 % Angriff.', mods: { leech: 0.12, atk: 0.08 } },
+  { id: 'dunkler-pakt', name: 'Dunkler Pakt', cls: 'hexer', text: '+6 % Lebensraub und +8 % Angriff.', mods: { leech: 0.06, atk: 0.08 } },
   { id: 'todesmal', name: 'Todesmal', cls: 'assassine', text: 'Gegner unter 30 % Leben triffst du immer kritisch. +30 % Krit-Schaden.', mods: { critDmg: 0.3 } },
-  { id: 'tierbegleiter', name: 'Tierbegleiter', cls: 'waldlaeufer', text: 'Ein Wolf kämpft mit: jede Runde ein Biss mit 40 % deines Angriffs.', mods: {} },
+  { id: 'tierbegleiter', name: 'Tierbegleiter', cls: 'waldlaeufer', text: 'Ein Wolf kämpft mit: alle 1,5 s ein Biss mit 30 % deines Angriffs.', mods: {} },
 ];
 export const keystoneById = (id: string) => KEYSTONES.find((k) => k.id === id);
 
@@ -149,27 +173,27 @@ const NOTABLES: Record<TalentClassId, { name: string; mods: Mods }[]> = {
   paladin: [
     { name: 'Bollwerk', mods: { def: 0.12 } },
     { name: 'Segen', mods: { hp: 0.12 } },
-    { name: 'Glaubensstärke', mods: { def: 0.06, hp: 0.06, atk: 0.03 } },
+    { name: 'Glaubensstärke', mods: { def: 0.05, hp: 0.05, res: 0.06 } },
   ],
   magier: [
     { name: 'Arkanes Wissen', mods: { skill: 0.12 } },
-    { name: 'Elementarfokus', mods: { skill: 0.1, crit: 0.02 } },
-    { name: 'Manaschild', mods: { hp: 0.08, def: 0.04 } },
+    { name: 'Elementarfokus', mods: { skill: 0.08, crit: 0.02, cdr: 0.04 } },
+    { name: 'Manaschild', mods: { hp: 0.08, res: 0.08 } },
   ],
   hexer: [
     { name: 'Blutdurst', mods: { leech: 0.04 } },
-    { name: 'Dunkle Rituale', mods: { skill: 0.12 } },
+    { name: 'Dunkle Rituale', mods: { skill: 0.08, cdr: 0.06 } },
     { name: 'Seelenernte', mods: { leech: 0.03, hp: 0.06 } },
   ],
   assassine: [
     { name: 'Tödliche Präzision', mods: { crit: 0.05 } },
     { name: 'Klingentanz', mods: { critDmg: 0.2, dodge: 0.02 } },
-    { name: 'Schatten', mods: { dodge: 0.05 } },
+    { name: 'Schatten', mods: { dodge: 0.04, haste: 0.04 } },
   ],
   waldlaeufer: [
     { name: 'Scharfes Auge', mods: { crit: 0.03, atk: 0.04 } },
     { name: 'Wildnis', mods: { hp: 0.06, dodge: 0.03 } },
-    { name: 'Jagdinstinkt', mods: { atk: 0.08 } },
+    { name: 'Jagdinstinkt', mods: { atk: 0.05, haste: 0.06 } },
   ],
 };
 
@@ -205,14 +229,14 @@ export interface TalentNode {
 }
 
 export const START_TALENT = 'ursprung';
-/** Mindeststufe der Fähigkeiten je Rang und des Schlusssteins */
-export const TIER_LEVEL = { 1: 1, 2: 15, 3: 35, keystone: 55 } as const;
+/** Mindeststufe der Fähigkeiten je Rang (r = Reaktion) und des Schlusssteins */
+export const TIER_LEVEL = { 1: 1, r: 10, 2: 15, 3: 35, keystone: 55 } as const;
 
 const DEPTH = 46;
 const SIDE = 40;
 
 // Aufbau eines Klassenzweigs: Schlüssel, Tiefe, seitlicher Versatz, Art, Vorgänger
-type Spec = [key: string, depth: number, side: number, kind: TalentKind | 'A' | 'B' | 'C' | 'N1' | 'N2' | 'N3', parents: string[]];
+type Spec = [key: string, depth: number, side: number, kind: TalentKind | 'A' | 'B' | 'C' | 'R' | 'N1' | 'N2' | 'N3', parents: string[]];
 const BRANCH: Spec[] = [
   ['a1', 1, 0, 'klein', ['@']],
   ['a2', 2, 0, 'klein', ['a1']],
@@ -222,7 +246,7 @@ const BRANCH: Spec[] = [
   ['l2', 5, -1, 'klein', ['l1']],
   ['r2', 5, 1, 'klein', ['r1']],
   ['l3', 6, -1, 'N1', ['l2']],
-  ['r3', 6, 1, 'klein', ['r2']],
+  ['r3', 6, 1, 'R', ['r2']],
   ['l4', 7, -1, 'klein', ['l3']],
   ['r4', 7, 1, 'klein', ['r3']],
   ['l5', 8, -1, 'N2', ['l4']],
@@ -268,7 +292,10 @@ function buildTree(): TalentNode[] {
       const id = `${c.id}-${key}`;
       const base = { id, cls: [c.id], links: [] as string[], ...pos(c.angle, depth, side) };
       let node: TalentNode;
-      if (kind === 'A' || kind === 'B' || kind === 'C') {
+      if (kind === 'R') {
+        const sr = skills.find((x) => x.tier === 'r')!;
+        node = { ...base, kind: 'faehigkeit', name: sr.name, mods: {}, skill: sr.id, minLevel: TIER_LEVEL.r };
+      } else if (kind === 'A' || kind === 'B' || kind === 'C') {
         const tier = kind === 'A' ? 1 : kind === 'B' ? 2 : 3;
         const s = skills.find((x) => x.tier === tier)!;
         node = { ...base, kind: 'faehigkeit', name: s.name, mods: {}, skill: s.id, minLevel: TIER_LEVEL[tier] };
@@ -419,19 +446,40 @@ export function combatClass(ids: readonly string[]): { name: string; main: Talen
 // ---------------------------------------------------------------------------
 
 export interface Kit {
-  /** Krit-Chance, Krit-Schaden, Ausweichen, Lebensraub, Fähigkeitsschaden (Angriff/Verteidigung/Leben stecken schon in den Werten) */
+  /** Krit-Chance, Krit-Schaden, Ausweichen, Lebensraub, Fähigkeitsschaden, Magieresistenz, Tempo, Abklingzeit (Angriff/Verteidigung/Leben stecken schon in den Werten) */
   crit: number;
   critDmg: number;
   dodge: number;
   leech: number;
   skill: number;
+  res: number;
+  haste: number;
+  cdr: number;
+  /** Sekunden zwischen zwei Waffenangriffen (ohne Tempo-Bonus) */
+  interval: number;
   skills: SkillId[];
   keystones: KeystoneId[];
 }
 
-export function kitFor(talents: readonly string[], skills: readonly SkillId[]): Kit {
+/** Standard-Angriffsabstand (Sekunden) – Waffenschaden ist auf diesen Takt bezogen */
+export const BASE_INTERVAL = 1.5;
+
+export function kitFor(talents: readonly string[], skills: readonly SkillId[], extra: Mods = {}, interval = BASE_INTERVAL): Kit {
   const m = sumMods(talents);
-  return { crit: m.crit, critDmg: m.critDmg, dodge: Math.min(0.4, m.dodge), leech: m.leech, skill: m.skill, skills: [...skills], keystones: activeKeystones(talents) };
+  const g = (k: ModKey) => m[k] + (extra[k] ?? 0);
+  return {
+    crit: g('crit'),
+    critDmg: g('critDmg'),
+    dodge: Math.min(0.4, g('dodge')),
+    leech: g('leech'),
+    skill: g('skill'),
+    res: Math.min(0.75, g('res')),
+    haste: Math.min(0.5, g('haste')),
+    cdr: Math.min(0.4, g('cdr')),
+    interval,
+    skills: [...skills],
+    keystones: activeKeystones(talents),
+  };
 }
 
 /** Werte-Bonus (Angriff/Verteidigung/Leben) aus dem Baum */
@@ -454,7 +502,12 @@ export function classPath(cls: TalentClassId): string[] {
 /** Typischer Ausbau einer Klasse für eine Stufe: Weg so weit die Punkte und Mindeststufen reichen, Fähigkeiten in den Plätzen */
 export function typicalBuild(cls: TalentClassId, level: number): { talents: string[]; skills: SkillId[] } {
   const talents = sanitizeTalents(classPath(cls), level);
-  return { talents, skills: unlockedSkills(talents).slice(0, skillSlots(level)) };
+  // eigene Klasse zuerst, dann nach Rang (Reaktion zuletzt)
+  const rank = (id: SkillId) => {
+    const sk = skillById(id)!;
+    return (sk.cls === cls ? 0 : 10) + (sk.tier === 'r' ? 4 : sk.tier);
+  };
+  return { talents, skills: [...unlockedSkills(talents)].sort((a, b) => rank(a) - rank(b)).slice(0, skillSlots(level)) };
 }
 
 export function typicalBonus(points: number): { atk: number; def: number; hp: number } {
