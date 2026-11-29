@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { showChest } from '@/stores/battle';
 import { armorItemId } from '@/domain/armor';
 import { renderSfx } from '@/audio/sfx';
-import { renderTheme } from '@/audio/music';
+import { ALL_THEMES, renderTheme } from '@/audio/music';
 import { HeroFigure, type WornArmor } from '@/components/rpg/Visuals';
 import { BODY_TYPES, type BodyTypeId } from '@/domain/bodyType';
 import { weaponById } from '@/domain/weapons';
@@ -18,7 +18,7 @@ export function Vorschau() {
   const chest = q.get('truhe');
   useEffect(() => {
     // Prüfhilfe: Ton offline rendern (Pegel-Test)
-    (window as unknown as Record<string, unknown>).__fitcoreAudioTest = { renderSfx, renderTheme };
+    (window as unknown as Record<string, unknown>).__fitcoreAudioTest = { renderSfx, renderTheme, ALL_THEMES };
     if (chest) showChest(DEMO_CHEST[chest] ?? DEMO_CHEST['1']!, 'Truhe am Wegrand', 'Arvernerhöhen');
   }, [chest]);
   return (

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { freshDb } from './helpers';
-import { cached, fetchJson, lookupBarcode, normalizeOff, normalizeUsda, openFoodFacts, ProviderError, RateLimiter, setFetch, setUsdaKeyProvider, usdaFoodData, dedupe, sortGermanFirst } from '@/data/foodProviders';
+import { cached, fetchJson, fromSearchHit, lookupBarcode, normalizeOff, normalizeUsda, openFoodFacts, ProviderError, RateLimiter, setFetch, setUsdaKeyProvider, usdaFoodData, dedupe, sortGermanFirst } from '@/data/foodProviders';
 import { db } from '@/data/db';
 import { createCustomFood } from '@/data/nutritionRepo';
 
@@ -51,15 +51,35 @@ describe('Open-Food-Facts-Adapter (AK-018/021/022/025–028)', () => {
     await createCustomFood({ name: 'Eigenes', barcode: '4012345678901', unitBase: 'g', kcal: 100, protein: 1, carbs: 1, fat: 1 });
     expect((await lookupBarcode('4012345678901')).origin).toBe('local');
   });
-  it('Suche, Deduplizierung, Mindestlänge', async () => {
-    const fetchMock = vi.fn(async () => json({ products: [nutella, nutella, { code: '9', product_name: '' }] }));
+  it('Suche über Search-a-licious, Deduplizierung, Mindestlänge, Cache', async () => {
+    const fetchMock = vi.fn(async () => json({ hits: [nutella, nutella, { code: '9', product_name: '' }], count: 3 }));
     setFetch(fetchMock);
     expect(await openFoodFacts.search('nu')).toEqual([]);
     const r = await openFoodFacts.search('nutella');
     expect(r).toHaveLength(1);
     await openFoodFacts.search('Nutella ');
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect((fetchMock.mock.calls[0] as unknown[])[0]).toMatch(/cgi\/search\.pl\?search_terms=nutella/);
+    expect((fetchMock.mock.calls[0] as unknown[])[0]).toMatch(/^https:\/\/search\.openfoodfacts\.org\/search\?q=nutella&langs=de,en/);
+  });
+  it('neue Suche überlastet (503/keine Verbindung) → alte Suche als Rückfall', async () => {
+    const urls: string[] = [];
+    setFetch(async (u) => {
+      urls.push(u);
+      if (u.startsWith('https://search.openfoodfacts.org')) throw new TypeError('Failed to fetch');
+      return json({ products: [nutella] });
+    });
+    const r = await openFoodFacts.search('nutellaglas');
+    expect(r.map((f) => f.name)).toEqual(['Nutella']);
+    expect(urls[0]).toContain('search.openfoodfacts.org');
+    expect(urls[1]).toContain('/cgi/search.pl?search_terms=nutellaglas');
+  });
+  it('Treffer der neuen Suche: Name je Sprache, Marken als Taxonomie-Liste, Länder', () => {
+    const p = fromSearchHit({ code: '4001', product_name: { main: 'Agave Syrup', de: 'Agavendicksaft' }, brands: ['en:dm-bio'], countries: ['en:germany'], nutriments: { 'energy-kcal_100g': 310, carbohydrates_100g: 76, proteins_100g: 0, fat_100g: 0 } });
+    expect(p).toMatchObject({ code: '4001', product_name: 'Agavendicksaft', brands: 'Dm Bio', countries_tags: ['en:germany'] });
+    const f = normalizeOff(p)!;
+    expect(f.name).toBe('Agavendicksaft');
+    expect(f.per100.kcal).toBe(310);
+    expect(fromSearchHit({ code: '1', product_name: 'Nutella', brands: 'Ferrero' }).brands).toBe('Ferrero');
   });
   it('AK-026: Netzwerkfehler, HTTP-Fehler, Rate-Limit und Timeout → ProviderError', async () => {
     setFetch(async () => { throw new TypeError('Failed to fetch'); });

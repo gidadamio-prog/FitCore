@@ -46,6 +46,7 @@ export const nutella = {
 
 /** Simuliert die dokumentierte Open-Food-Facts-API (Suche + Produkt). */
 export async function mockOff(page: Page) {
+  await page.route('https://search.openfoodfacts.org/**', (route) => route.fulfill({ json: { count: 1, hits: [nutella] } }));
   await page.route('https://world.openfoodfacts.org/**', async (route) => {
     const url = route.request().url();
     if (url.includes('/cgi/search.pl')) return route.fulfill({ json: { count: 1, products: [nutella] } });
