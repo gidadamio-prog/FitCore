@@ -273,3 +273,7 @@ Angerechnete Trainings-kcal (siehe Anrechnungsquote) erhöhen auch die Makroziel
 - **Musik:** „Lager“ (D-dorisch, 6/8, ruhig; Flötenmelodie wird je Durchlauf neu erfunden) auf Weltkarte und Held, „Kampf“ (D-phrygisch, 132 bpm, Trommeln) in Kampfszenen. Einstellung „Aus / Im Spiel / Überall“, Standard „Im Spiel“. Sanftes Überblenden; im Hintergrund pausiert.
 - **Truhen-Szene:** Truhe fällt herab, ruckelt, Deckel springt auf (Licht, Funken, Münzen); Beute erscheint nacheinander mit Seltenheits-Glanz, danach Denare und Material. Antippen überspringt; „Animationen reduzieren“ zeigt sofort das Ergebnis.
 - **Regeln:** Ton startet erst nach der ersten Berührung (Browser-Vorgabe). Stumm-Schalter in der Kopfleiste; Soundeffekte, Musik und Lautstärke in Einstellungen → App → Ton. Ein Begrenzer verhindert Übersteuern (Pegelprüfung: kein Effekt und keine Musik über 0,8 Spitze).
+
+## Ton-Menü (1.33.1)
+- Lautsprecher oben rechts (am Desktop in der Seitenleiste „Ton“) öffnet das Ton-Menü: „Alles stumm schalten“, Regler Gesamt (Standard 60 %), Musik (70 %), Effekte (80 %), Musik-Modus Aus/Im Spiel/Überall, Effekte an/aus, Probehören. Dasselbe Bedienfeld steht in Einstellungen → App → Ton.
+- Pegel: Musik-Bus = Musik-Regler × 0,8; Effekt-Bus = Effekt-Regler × 1,25; beide hinter dem Gesamtregler und dem Begrenzer. Das Symbol zeigt durchgestrichen, wenn stumm oder alles aus ist.

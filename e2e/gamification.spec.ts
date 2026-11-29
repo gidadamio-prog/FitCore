@@ -16,7 +16,7 @@ async function freeWorkout(page: Page, weight: string, reps: string) {
 }
 
 test('Gamification: EP aus echten Daten, Abzeichen- und PR-Feier, Ruhmeshalle, Abzug beim Löschen', async ({ page }) => {
-  await onboard(page);
+  await onboard(page, 'Giuliano', { keepCelebrations: true });
   const card = page.getByTestId('game-card');
   await expect(card.getByTestId('rank-name')).toHaveText('Tiro');
   await expect(card.getByTestId('xp-total')).toHaveText('5'); // Gewicht beim Onboarding gemessen

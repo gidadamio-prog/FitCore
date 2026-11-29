@@ -1,9 +1,9 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, BarChart3, Dumbbell, Home, Settings, Utensils, Timer, WifiOff, Swords, Map as MapIcon, Volume2, VolumeX } from 'lucide-react';
+import { Activity, BarChart3, Dumbbell, Home, Settings, Utensils, Timer, WifiOff, Swords, Map as MapIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { cn, Button, Sheet } from './ui';
-import { useActiveWorkout, useSettings } from '@/hooks/data';
-import { setSetting } from '@/data/profileRepo';
+import { useActiveWorkout } from '@/hooks/data';
+import { SoundMenuButton } from './SoundControls';
 import { useUi } from '@/stores/ui';
 
 const NAV = [
@@ -47,6 +47,9 @@ export function Layout() {
           </NavLink>
         ))}
         <div className="flex-1" />
+        <div className="flex items-center gap-1 text-sm font-medium text-muted">
+          <SoundMenuButton /> Ton
+        </div>
         <NavLink to="/karte" className={({ isActive }) => cn('flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium', isActive ? 'bg-accent/10 text-accent' : 'text-muted hover:bg-fg/5')}>
           <MapIcon className="h-5 w-5" /> Weltkarte
         </NavLink>
@@ -60,7 +63,7 @@ export function Layout() {
             Fit<span className="text-gold">Core</span>
           </span>
           <div className="flex">
-            <SoundToggle />
+            <SoundMenuButton />
             <Button variant="ghost" size="icon" aria-label="Weltkarte" onClick={() => nav('/karte')}>
               <MapIcon className="h-5 w-5 text-gold" />
             </Button>
@@ -147,13 +150,3 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
   );
 }
 
-/** Schnell stumm schalten (nur sichtbar, wenn überhaupt Ton an ist) */
-function SoundToggle() {
-  const s = useSettings();
-  if (!s.soundFx && s.music === 'off') return null;
-  return (
-    <Button variant="ghost" size="icon" aria-label={s.muted ? 'Ton an' : 'Ton aus'} aria-pressed={s.muted} onClick={() => void setSetting('muted', !s.muted)} data-testid="sound-toggle">
-      {s.muted ? <VolumeX className="h-5 w-5 text-muted" /> : <Volume2 className="h-5 w-5" />}
-    </Button>
-  );
-}

@@ -170,8 +170,12 @@ export interface AppSettings {
   soundFx: boolean;
   /** Musik: aus, nur in Spielbereichen (Karte, Held, Kampf) oder überall */
   music: 'off' | 'game' | 'all';
-  /** Lautstärke 0–1 */
+  /** Gesamtlautstärke 0–1 */
   volume: number;
+  /** Musik-Lautstärke 0–1 */
+  musicVolume: number;
+  /** Effekt-Lautstärke 0–1 */
+  fxVolume: number;
   /** Schnell-Stumm (Lautsprecher-Symbol in der Kopfleiste) */
   muted: boolean;
   /** Tägliches Schrittziel */
@@ -213,6 +217,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   soundFx: true,
   music: 'game',
   volume: 0.6,
+  musicVolume: 0.7,
+  fxVolume: 0.8,
   muted: false,
   stepGoal: 8000,
   questPicks: {},
