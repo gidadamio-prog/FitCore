@@ -1,8 +1,9 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, BarChart3, Dumbbell, Home, Settings, Utensils, Timer, WifiOff, Swords, Map as MapIcon } from 'lucide-react';
+import { Activity, BarChart3, Dumbbell, Home, Settings, Utensils, Timer, WifiOff, Swords, Map as MapIcon, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { cn, Button, Sheet } from './ui';
-import { useActiveWorkout } from '@/hooks/data';
+import { useActiveWorkout, useSettings } from '@/hooks/data';
+import { setSetting } from '@/data/profileRepo';
 import { useUi } from '@/stores/ui';
 
 const NAV = [
@@ -59,6 +60,7 @@ export function Layout() {
             Fit<span className="text-gold">Core</span>
           </span>
           <div className="flex">
+            <SoundToggle />
             <Button variant="ghost" size="icon" aria-label="Weltkarte" onClick={() => nav('/karte')}>
               <MapIcon className="h-5 w-5 text-gold" />
             </Button>
@@ -142,5 +144,16 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
       </div>
       {action}
     </div>
+  );
+}
+
+/** Schnell stumm schalten (nur sichtbar, wenn überhaupt Ton an ist) */
+function SoundToggle() {
+  const s = useSettings();
+  if (!s.soundFx && s.music === 'off') return null;
+  return (
+    <Button variant="ghost" size="icon" aria-label={s.muted ? 'Ton an' : 'Ton aus'} aria-pressed={s.muted} onClick={() => void setSetting('muted', !s.muted)} data-testid="sound-toggle">
+      {s.muted ? <VolumeX className="h-5 w-5 text-muted" /> : <Volume2 className="h-5 w-5" />}
+    </Button>
   );
 }

@@ -266,3 +266,10 @@ Angerechnete Trainings-kcal (siehe Anrechnungsquote) erhöhen auch die Makroziel
 - Der Schritt-Posten läuft wie Training durch die Anrechnungsquote (Standard 50 %). „Training ist bereits im Aktivitätsfaktor enthalten“ kürzt nur Training, nicht die Schritte (die sind schon um die Basis bereinigt).
 - Beispiel: 180 cm, 80 kg, leicht aktiv, 15.000 Schritte → +9.000 ≈ 6,7 km ≈ 269 kcal → 50 % = +135 kcal Tagesbudget.
 - Abschaltbar („Schritte anrechnen“, Standard an). Wirkt auch auf Mahlzeitenziele und rückwirkend auf nachgetragene Tage.
+
+## Effekte und Musik (1.33.0)
+- **Alles synthetisch** im Browser (Web Audio), keine Audiodateien: Effekte aus Oszillatoren, gefiltertem Rauschen und metallischen Teiltönen; Musik generativ aus gezupfter Laute (Karplus-Strong), Blockflöte, Bordun und Rahmentrommel.
+- **Effekte:** Truhe (Knarzen, Aufspringen, Münzen), Beute je Seltenheit (länger und heller bei Episch/Legendär), Kampf (Hieb, Treffer, getroffen werden), Sieg/Rückzug, Feiern, neue Aktionspunkte, Kauf im Markt, Schmiede (Amboss).
+- **Musik:** „Lager“ (D-dorisch, 6/8, ruhig; Flötenmelodie wird je Durchlauf neu erfunden) auf Weltkarte und Held, „Kampf“ (D-phrygisch, 132 bpm, Trommeln) in Kampfszenen. Einstellung „Aus / Im Spiel / Überall“, Standard „Im Spiel“. Sanftes Überblenden; im Hintergrund pausiert.
+- **Truhen-Szene:** Truhe fällt herab, ruckelt, Deckel springt auf (Licht, Funken, Münzen); Beute erscheint nacheinander mit Seltenheits-Glanz, danach Denare und Material. Antippen überspringt; „Animationen reduzieren“ zeigt sofort das Ergebnis.
+- **Regeln:** Ton startet erst nach der ersten Berührung (Browser-Vorgabe). Stumm-Schalter in der Kopfleiste; Soundeffekte, Musik und Lautstärke in Einstellungen → App → Ton. Ein Begrenzer verhindert Übersteuern (Pegelprüfung: kein Effekt und keine Musik über 0,8 Spitze).

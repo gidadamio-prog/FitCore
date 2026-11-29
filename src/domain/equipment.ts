@@ -58,6 +58,14 @@ const ARMOR_ITEMS: ItemDef[] = ARMOR_SETS.flatMap((set) =>
 export const ITEMS: ItemDef[] = [...WEAPON_ITEMS, ...ARMOR_ITEMS];
 const ITEM_MAP = new Map(ITEMS.map((i) => [i.id, i]));
 export const itemById = (id: string | null | undefined) => (id ? ITEM_MAP.get(id) : undefined);
+/** Seltenheit eines Gegenstands (Rüstung nach Klasse, Waffe nach Qualität) */
+export function itemRarity(id: string): Rarity {
+  const d = itemById(id);
+  if (!d) return 'common';
+  if (d.source.kind === 'armor') return armorRarity(ARMOR_SETS[d.source.setIdx]!);
+  const w = weaponById(d.source.weaponId);
+  return w ? weaponRarity(w) : 'common';
+}
 export const itemFile = (i: ItemDef) => i.icon ?? `${SLOTS.find((s) => s.id === i.slot)!.file}_${i.id}`;
 /** Abzeichen → freigeschaltete Waffen (bis zur erreichten Stufe) */
 export const badgeTiers = (badges: BadgeStatus[]) => Object.fromEntries(badges.map((b) => [b.id, b.tier ? ['bronze', 'silver', 'gold'].indexOf(b.tier) + 1 : 0]));

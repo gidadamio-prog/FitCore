@@ -1,6 +1,7 @@
 import { Coins } from 'lucide-react';
 import { Badge, Button, Card, CardTitle, Tabs, fmt, cn } from '@/components/ui';
 import { useSettings } from '@/hooks/data';
+import { sfx } from '@/audio/sfx';
 import { buyArmor, buyItem, buyWeapon, equip, equipArmorSet, equipToHero, extraPrices } from '@/data/arena';
 import { denare, SHOP, XP_PER_DENAR, type ShopItem } from '@/domain/rpg';
 import { inventory, itemById } from '@/domain/equipment';
@@ -76,6 +77,7 @@ export function MarketTab({ game }: { game: GameState }) {
                         if (!(await confirmDialog({ title: `${item.name} kaufen?`, text: `Kostet ${item.price} Denare. Denare entstehen aus EP und werden nicht mit echtem Geld gekauft.`, confirmLabel: 'Kaufen' }))) return;
                         try {
                           await buyItem(item.id, game.xp, game.bonusDenare);
+                          sfx('buy');
                           if (hero) await equip(kind, item.value);
                           toast(`${item.name} gehört dir`, 'success');
                         } catch (e) {
@@ -110,6 +112,7 @@ function ArmorShop({ game, balance }: { game: GameState; balance: number }) {
     if (!(await confirmDialog({ title: `${label} kaufen?`, text: `Kostet ${price} Denare. Danach im Inventar anlegbar.`, confirmLabel: 'Kaufen' }))) return;
     try {
       await buyArmor(ids, game);
+      sfx('buy');
       if (ids.length > 1 && (await confirmDialog({ title: 'Gleich anziehen?', text: 'Alle Teile des Sets jetzt anlegen?', confirmLabel: 'Anlegen' }))) await equipArmorSet(idx, game);
       toast(`${label} gehört dir`, 'success');
     } catch (e) {
@@ -187,6 +190,7 @@ function WeaponShop({ game, balance }: { game: GameState; balance: number }) {
     if (!(await confirmDialog({ title: `${w.name} kaufen?`, text: `Kostet ${weaponPrice(w)} Denare. Danach im Inventar anlegbar.`, confirmLabel: 'Kaufen' }))) return;
     try {
       await buyWeapon(id, game);
+      sfx('buy');
       if (await confirmDialog({ title: 'Gleich anlegen?', text: `${w.name} jetzt in die ${w.slot === 'main' ? 'Haupthand' : 'Nebenhand'} nehmen?`, confirmLabel: 'Anlegen' })) {
         const notice = await equipToHero(id, game);
         if (notice) toast(notice, 'info');

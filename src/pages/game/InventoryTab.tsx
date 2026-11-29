@@ -4,6 +4,7 @@ import { Badge, Button, Card, Progress, Sheet, cn, fmt } from '@/components/ui';
 import { ItemIcon } from '@/components/rpg/Visuals';
 import { useSettings } from '@/hooks/data';
 import { equipArmorSet, equipToHero } from '@/data/arena';
+import { sfx } from '@/audio/sfx';
 import { dismantleCheck, dismantleItem, isUnique, upgradeItem } from '@/data/forgeRepo';
 import { MATS, MAX_FORGE_LEVEL, canAfford, dismantleGain, forgeLevels, matBalance, matText, upgradeCost, type Mat, type Mats } from '@/domain/forge';
 import { confirmDialog } from '@/stores/ui';
@@ -281,6 +282,7 @@ function ItemSheet({ o, game, equipped, owned, canEquip, level, mats, dismantleB
                   onClick={async () => {
                     try {
                       const to = await upgradeItem(o.def.id, game);
+                      sfx('anvil', 3);
                       toast(`${o.def.name} ist jetzt +${to}`, 'success');
                     } catch (e) {
                       toast((e as Error).message, 'error');
@@ -307,6 +309,7 @@ function ItemSheet({ o, game, equipped, owned, canEquip, level, mats, dismantleB
                     if (!(await confirmDialog({ title: `${o.def.name} zerlegen?`, text: `Du bekommst ${matText(gain)}. Das Teil ist danach weg (es kann später erneut als Beute fallen).`, confirmLabel: 'Zerlegen' }))) return;
                     try {
                       const g = await dismantleItem(o.def.id, game);
+                      sfx('anvil', 1);
                       toast(`Zerlegt: ${matText(g)}`, 'success');
                       onClose();
                     } catch (e) {
