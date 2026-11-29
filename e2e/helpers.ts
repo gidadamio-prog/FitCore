@@ -92,6 +92,9 @@ export async function dismissCelebrations(page: Page) {
 
 /** Station auf „Heute“ vergrößern (Kacheln sind standardmäßig klein). */
 export async function openStation(page: Page, title: string) {
+  // erst warten, bis die Stationen geladen sind (sonst wird unter Last nichts geöffnet)
+  await page.getByTestId('stations').waitFor({ timeout: 15000 });
+  await page.getByTestId('stations').locator('[data-open]').first().waitFor({ timeout: 15000 });
   const btn = page.getByRole('button', { name: `${title} öffnen` });
   if (await btn.count()) await btn.click();
 }

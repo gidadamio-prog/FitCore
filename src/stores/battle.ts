@@ -1,5 +1,13 @@
 import { create } from 'zustand';
 import type { FightOutcome } from '@/data/worldRepo';
+import type { Mats } from '@/domain/forge';
+
+export interface ChestResult {
+  loot: string[];
+  denare: number;
+  mats?: Mats;
+  pity?: boolean;
+}
 
 /** Nach Training oder abgeschlossener Mahlzeit: kurze Bilanz mit neu verdienten Aktionspunkten. */
 export interface BattleRequest {
@@ -15,13 +23,14 @@ export interface BattleRequest {
 
 export type BattleScene =
   | { id: number; kind: 'summary'; request: BattleRequest; ap: number; balance: number }
-  | { id: number; kind: 'fight'; outcome: FightOutcome };
+  | { id: number; kind: 'fight'; outcome: FightOutcome }
+  | { id: number; kind: 'chest'; result: ChestResult; title: string; regionName: string };
 
 interface State {
   pending: BattleRequest | null;
   scene: BattleScene | null;
   request: (r: Omit<BattleRequest, 'at'>) => void;
-  open: (s: Omit<Extract<BattleScene, { kind: 'summary' }>, 'id'> | Omit<Extract<BattleScene, { kind: 'fight' }>, 'id'>) => void;
+  open: (s: Omit<Extract<BattleScene, { kind: 'summary' }>, 'id'> | Omit<Extract<BattleScene, { kind: 'fight' }>, 'id'> | Omit<Extract<BattleScene, { kind: 'chest' }>, 'id'>) => void;
   clearPending: () => void;
   close: () => void;
 }
@@ -38,3 +47,4 @@ export const useBattle = create<State>((set) => ({
 
 export const requestBattle = (r: Omit<BattleRequest, 'at'>) => useBattle.getState().request(r);
 export const showFight = (outcome: FightOutcome) => useBattle.getState().open({ kind: 'fight', outcome });
+export const showChest = (result: ChestResult, title: string, regionName: string) => useBattle.getState().open({ kind: 'chest', result, title, regionName });

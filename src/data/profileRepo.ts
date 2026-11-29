@@ -166,6 +166,14 @@ export interface AppSettings {
   purchases: string[];
   /** Animationen reduzieren */
   reduceMotion: boolean;
+  /** Soundeffekte (Truhe, Kampf, Feiern) */
+  soundFx: boolean;
+  /** Musik: aus, nur in Spielbereichen (Karte, Held, Kampf) oder überall */
+  music: 'off' | 'game' | 'all';
+  /** Lautstärke 0–1 */
+  volume: number;
+  /** Schnell-Stumm (Lautsprecher-Symbol in der Kopfleiste) */
+  muted: boolean;
   /** Tägliches Schrittziel */
   stepGoal: number;
   /** Gewählte Wochen-Feldzüge je Woche (Montag → Quest-IDs) */
@@ -202,6 +210,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   rivals: [],
   purchases: [],
   reduceMotion: false,
+  soundFx: true,
+  music: 'game',
+  volume: 0.6,
+  muted: false,
   stepGoal: 8000,
   questPicks: {},
   lastBackupAt: null,

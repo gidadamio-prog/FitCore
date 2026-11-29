@@ -21,6 +21,7 @@ import { Vorschau } from './pages/Vorschau';
 import { CelebrationHost, GameWatcher } from './components/Celebration';
 import { BattleHost, BattleWatcher } from './components/Battle';
 import { BootScreen } from './components/Boot';
+import { AudioHost } from './components/AudioHost';
 
 function useTheme() {
   const { theme, hero, reduceMotion } = useSettings();
@@ -78,6 +79,7 @@ export function App() {
       <CelebrationHost />
       <GameWatcher />
       <BattleHost />
+      <AudioHost />
       <BattleWatcher />
       <Routes>
         <Route element={<Layout />}>

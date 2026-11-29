@@ -14,10 +14,12 @@ import { toast } from '@/stores/ui';
 import { today } from '@/domain/dates';
 import { bossRewards } from '@/domain/appearance';
 import { traitAvailable } from '@/pages/game/LookEditor';
-import { itemById } from '@/domain/equipment';
+import { RARITIES, itemById, itemRarity } from '@/domain/equipment';
 import { CAMPAIGN } from '@/domain/rpg';
 import { BossFigure, HeroFigure, HeroPortrait, ItemIcon } from './rpg/Visuals';
 import { initWorld } from '@/data/worldRepo';
+import { sfx } from '@/audio/sfx';
+import { ChestStage } from './ChestScene';
 
 const ACK_KEY = 'apAck';
 
@@ -68,6 +70,7 @@ export function BattleWatcher() {
 export function BattleHost() {
   const scene = useBattle((s) => s.scene);
   if (!scene) return null;
+  if (scene.kind === 'chest') return <ChestStage key={scene.id} scene={scene} />;
   return scene.kind === 'summary' ? <Summary key={scene.id} scene={scene} /> : <FightStage key={scene.id} scene={scene} />;
 }
 
@@ -75,6 +78,9 @@ function Summary({ scene }: { scene: Extract<Scene, { kind: 'summary' }> }) {
   const close = useBattle((s) => s.close);
   const nav = useNavigate();
   const { request } = scene;
+  useEffect(() => {
+    if (scene.ap > 0) sfx('ap');
+  }, [scene.ap]);
   return (
     <div className="fixed inset-0 z-[75] flex items-end bg-black/60 sm:items-center sm:justify-center" role="dialog" aria-modal="true" aria-label="Bilanz" data-testid="battle">
       <div className="battle-result w-full rounded-t-3xl border-t border-gold/40 bg-card px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 shadow-2xl sm:max-w-md sm:rounded-3xl" data-testid="battle-result">
@@ -135,9 +141,23 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
     if (done) return;
     const t = setTimeout(() => setStep((s) => s + 1), step < 0 ? 900 : BEAT_MS);
     const b = blows[step];
-    if (b?.by === 'hero') navigator.vibrate?.(30);
+    if (b?.by === 'hero') {
+      navigator.vibrate?.(30);
+      sfx('swing');
+      sfx('hit', b.dmg >= o.foe.hp * 0.2);
+    } else if (b?.by === 'foe') sfx('hurt');
     return () => clearTimeout(t);
-  }, [step, done, blows]);
+  }, [step, done, blows, o.foe.hp]);
+  const won = o.foe.kind === 'boss' ? !!o.killed : o.result.won;
+  useEffect(() => {
+    if (!done) return;
+    sfx(won ? 'victory' : 'defeat');
+    const t = window.setTimeout(() => {
+      if (o.denare > 0) sfx('coins', Math.min(10, 2 + o.denare / 10));
+      if (o.loot.length) sfx('item', o.loot.map(itemRarity).sort((a, b) => RARITIES.indexOf(b) - RARITIES.indexOf(a))[0]);
+    }, 700);
+    return () => window.clearTimeout(t);
+  }, [done, won, o.denare, o.loot]);
   const cur = step >= 0 ? blows[Math.min(step, blows.length - 1)] : undefined;
   const foeHp = done ? o.result.foeHpEnd : cur ? cur.foeHp : o.result.foeHpStart;
   const heroHp = done ? o.result.heroHpEnd : cur ? cur.heroHp : o.hero.hp;

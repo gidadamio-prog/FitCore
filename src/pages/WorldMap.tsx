@@ -10,11 +10,10 @@ import type { GameState } from '@/domain/gamification';
 import { useSettings } from '@/hooks/data';
 import { rpgAsset, HeadPreview } from '@/components/rpg/Visuals';
 import { toast } from '@/stores/ui';
-import { showFight } from '@/stores/battle';
+import { showChest, showFight } from '@/stores/battle';
 import { today, formatDate } from '@/domain/dates';
 import { foeFor, power, recommendedPower, winChance } from '@/domain/combat';
 import { heroStatsFor, trainedToday } from '@/domain/gear';
-import { itemById } from '@/domain/equipment';
 import {
   AP_CAP,
   AP_COST,
@@ -38,7 +37,6 @@ import {
 } from '@/domain/world';
 import { fight, openChest, siege, travel } from '@/data/worldRepo';
 import { CampaignTab } from './game/CampaignTab';
-import { matText } from '@/domain/forge';
 
 const SCALE = 0.7;
 const W = MAP_W;
@@ -284,8 +282,6 @@ function NodeSheet({
   const chance = foe && stats && n.type !== 'hauptstadt' ? winChance(stats, foe, kg) : null;
   const bossLeft = n.type === 'hauptstadt' && n.region && foe ? foe.hp - Math.min(foe.hp, w.bossDmg.get(n.region) ?? 0) : null;
 
-  const lootNote = (loot: string[], denare: number) => [...loot.map((l) => itemById(l)?.name).filter(Boolean), denare ? `${denare} Denare` : ''].filter(Boolean).join(', ');
-
   return (
     <Sheet open onClose={onClose} title={n.name}>
       <div className="space-y-3" data-testid="node-sheet">
@@ -378,8 +374,8 @@ function NodeSheet({
                   onClick={() =>
                     run(async () => {
                       const r = await openChest(id, game);
-                      toast(`Truhe geöffnet: ${[lootNote(r.loot, r.denare), matText(r.mats)].filter(Boolean).join(', ')}${r.pity ? ' · Glück des Tapferen' : ''}`, 'success');
                       onClose();
+                      showChest(r, n.name, region?.name ?? '');
                     })
                   }
                 >

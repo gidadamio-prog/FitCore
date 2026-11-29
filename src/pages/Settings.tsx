@@ -18,6 +18,7 @@ import { GoalEditor, GoalHistory } from './goalShared';
 import { EQUIPMENT, GYMS } from '@/data/exerciseLibrary';
 import { openFoodFacts, usdaFoodData } from '@/data/foodProviders';
 import { InstallPrompt } from '@/components/InstallPrompt';
+import { sfx } from '@/audio/sfx';
 import { APP_VERSION, forceAppUpdate } from '@/components/Boot';
 
 type Tab = 'profile' | 'goals' | 'energy' | 'app' | 'data';
@@ -290,6 +291,41 @@ function AppSettingsView() {
           </div>
           <Switch label="Animationen reduzieren" checked={s.reduceMotion} onChange={(v) => setSetting('reduceMotion', v)} />
         </div>
+      </Card>
+      <Card className="space-y-3" data-testid="sound-settings">
+        <CardTitle>Ton</CardTitle>
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-medium">Soundeffekte</div>
+            <div className="text-xs text-muted">Truhen, Kämpfe, Feiern, Markt und Schmiede.</div>
+          </div>
+          <Switch label="Soundeffekte" checked={s.soundFx} onChange={(v) => setSetting('soundFx', v)} />
+        </div>
+        <div>
+          <div className="mb-1 text-sm font-medium">Musik</div>
+          <Tabs value={s.music} onChange={(v) => setSetting('music', v)} items={[{ value: 'off', label: 'Aus' }, { value: 'game', label: 'Im Spiel' }, { value: 'all', label: 'Überall' }]} />
+          <div className="mt-1 text-xs text-muted">„Im Spiel“: Weltkarte und Held, im Kampf eigene Musik. Wird im Hintergrund automatisch pausiert.</div>
+        </div>
+        <label className="block text-sm font-medium" htmlFor="volume">
+          Lautstärke <span className="text-muted">{Math.round(s.volume * 100)} %</span>
+        </label>
+        <input id="volume" type="range" min={0} max={100} step={5} value={Math.round(s.volume * 100)} onChange={(e) => setSetting('volume', Number(e.target.value) / 100)} className="w-full accent-[rgb(var(--accent))]" />
+        <div className="flex flex-wrap gap-2">
+          <span className="self-center text-xs text-muted">Probehören:</span>
+          <Button size="sm" variant="secondary" onClick={() => sfx('open')}>
+            Truhe
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => sfx('victory')}>
+            Sieg
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => sfx('item', 'legendary')}>
+            Legendär
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => sfx('anvil', 2)}>
+            Schmiede
+          </Button>
+        </div>
+        {s.muted && <p className="text-xs text-warn">Gerade stumm geschaltet (Lautsprecher-Symbol oben).</p>}
       </Card>
       <Card className="space-y-3">
         <CardTitle>Mein Studio</CardTitle>

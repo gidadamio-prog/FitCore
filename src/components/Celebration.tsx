@@ -16,13 +16,17 @@ import { triumphCelebration } from '@/pages/game/HeroTab';
 import { HeroPortrait, ItemIcon } from './rpg/Visuals';
 import { APPEARANCE_STAGES, RARITY_COLOR, RARITY_LABEL, appearanceStage, badgeWeaponIds, itemById } from '@/domain/equipment';
 import { weaponById, weaponRarity } from '@/domain/weapons';
+import { sfx } from '@/audio/sfx';
 
 export function CelebrationHost() {
   const { queue, shift } = useCelebrate();
   const battle = useBattle((s) => !!s.scene || !!s.pending); // Feiern erst nach dem Kampf
   const c = battle ? undefined : queue[0];
   useEffect(() => {
-    if (c) navigator.vibrate?.([30, 40, 30]);
+    if (!c) return;
+    navigator.vibrate?.([30, 40, 30]);
+    if (c.item) sfx('item', c.item.rarity);
+    else sfx('celebrate');
   }, [c]);
   if (!c) return null;
   return (
