@@ -1,3 +1,4 @@
+import { BOSS_STAGES } from '@/domain/combat';
 import { bossRewards } from '@/domain/appearance';
 import { traitAvailable } from './LookEditor';
 import { useEffect, useState } from 'react';
@@ -66,6 +67,9 @@ export function BossCard({ game }: { game: GameState }) {
       <div className="relative mt-3 h-3 w-full overflow-hidden rounded-full bg-fg/[0.07]" role="progressbar" aria-label={`Lebenspunkte ${c.boss.name}`} aria-valuemin={0} aria-valuemax={c.boss.hp} aria-valuenow={c.remaining}>
         <div className="absolute inset-y-0 left-0 rounded-full bg-white/70 transition-[width] delay-500 duration-1000 ease-out" style={{ width: pct(shown) }} />
         <div className="absolute inset-y-0 left-0 rounded-full bg-danger transition-[width] duration-300 ease-out" style={{ width: pct(c.remaining) }} />
+        {BOSS_STAGES.map((st) => (
+          <div key={st.at} className="absolute inset-y-0 w-0.5 bg-gold" style={{ left: `${st.at * 100}%` }} title={`Etappe: ${st.name} (${Math.round(st.at * 100)} %)`} />
+        ))}
       </div>
       <div className="mt-1 flex justify-between text-[11px] text-muted">
         <span data-testid="boss-hp">

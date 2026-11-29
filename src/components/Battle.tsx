@@ -2,7 +2,8 @@
 // Auf der Weltkarte: Kampfszene gegen Gegnertrupps, Elite-Gegner und Bosse (Belagerung).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Map as MapIcon, Swords, Zap, Coins, Flame, Hammer } from 'lucide-react';
+import { Map as MapIcon, Swords, Zap, Coins, Flame, Hammer, Flag, ChevronRight, Lightbulb } from 'lucide-react';
+import { BOSS_STAGES, type FightAnalysis } from '@/domain/combat';
 import { matText } from '@/domain/forge';
 import { Button, cn, fmt } from './ui';
 import { useBattle, type BattleScene as Scene } from '@/stores/battle';
@@ -133,6 +134,7 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
   const { hero } = useSettings();
   const body = useBodyType();
   const game = useGame();
+  const nav = useNavigate();
   const o = scene.outcome;
   const blows = o.result.blows;
   const [step, setStep] = useState(reduced ? blows.length : -1);
@@ -178,7 +180,7 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
         <div className="font-brand text-2xl font-bold" data-testid="battle-boss">
           {o.foe.name}
         </div>
-        <Bar value={foeHp} max={maxFoe} color="bg-danger" label={`Lebenspunkte ${o.foe.name}`} />
+        <Bar value={foeHp} max={maxFoe} color="bg-danger" label={`Lebenspunkte ${o.foe.name}`} ticks={isBoss ? BOSS_STAGES.map((st) => st.at) : undefined} />
         <div className="mt-1 flex justify-between text-xs text-white/70">
           <span className="tabular-nums" data-testid="battle-hp">
             {fmt(foeHp)} / {fmt(maxFoe)} LP
@@ -213,15 +215,16 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
           </div>
           {blow?.by === 'hero' && <div className="battle-slash pointer-events-none absolute inset-0" aria-hidden />}
           {blow?.by === 'hero' && (
-            <div key={step} className="dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap font-brand text-3xl font-bold text-gold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" data-testid="battle-damage">
+            <div key={step} className={cn('dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]', blow.crit ? 'text-4xl text-[#ffcf4a]' : 'text-3xl text-gold')} data-testid="battle-damage">
               −{fmt(blow.dmg)}
+              {blow.crit && <div className="text-center text-xs uppercase tracking-widest">Kritisch!</div>}
             </div>
           )}
         </div>
       </div>
 
       {done && (
-        <div className="battle-result absolute inset-x-0 bottom-0 z-20 rounded-t-3xl border-t border-gold/40 bg-card px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 text-fg shadow-2xl" data-testid="battle-result">
+        <div className="battle-result absolute inset-x-0 bottom-0 z-20 max-h-[82vh] overflow-y-auto rounded-t-3xl border-t border-gold/40 bg-card px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 text-fg shadow-2xl" data-testid="battle-result">
           <h2 className={cn('font-brand text-2xl font-bold', (isBoss ? o.killed : o.result.won) ? 'text-gold' : 'text-fg')} data-testid="fight-verdict">
             {verdict}
           </h2>
@@ -245,8 +248,26 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
               </span>
             )}
           </div>
-          {isBoss && !o.killed && <p className="mt-1 text-sm text-muted">Noch {fmt(o.result.foeHpEnd)} LP. Ein Angriff pro Tag – morgen geht die Belagerung weiter.</p>}
-          {!isBoss && !o.result.won && <p className="mt-1 text-sm text-muted">Zu stark für dich. Verbessere deine Ausrüstung oder trainiere heute für Kampfgeist.</p>}
+          {isBoss && !o.killed && <p className="mt-1 text-sm text-muted">Noch {fmt(o.result.foeHpEnd)} LP. Dein Schaden bleibt – der Boss heilt nicht. Ein Angriff pro Tag, morgen geht die Belagerung weiter.</p>}
+          {o.stages && o.stages.length > 0 && (
+            <div className="mt-2 space-y-1" data-testid="battle-stages">
+              {o.stages.map((st) => (
+                <p key={st} className="flex items-center gap-1.5 text-sm font-semibold text-gold">
+                  <Flag className="h-4 w-4" /> Etappe erreicht: {st}
+                </p>
+              ))}
+            </div>
+          )}
+          {o.consolation && <p className="mt-1 text-xs text-muted" data-testid="battle-consolation">Lehrgeld: Etwas Material und ein Teil der Denare bleiben dir trotz Rückzug.</p>}
+          {o.analysis && (
+            <Analysis
+              a={o.analysis}
+              onGo={(to) => {
+                close();
+                nav(to);
+              }}
+            />
+          )}
           {rewards.length > 0 && (
             <p className="mt-1 text-sm text-gold" data-testid="battle-rewards">
               Freigeschaltet: {rewards.join(' · ')}
@@ -277,12 +298,60 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
   );
 }
 
-function Bar({ value, max, color, label, small }: { value: number; max: number; color: string; label: string; small?: boolean }) {
+function Bar({ value, max, color, label, small, ticks }: { value: number; max: number; color: string; label: string; small?: boolean; ticks?: readonly number[] }) {
   const pct = `${Math.max(0, Math.min(100, (value / Math.max(1, max)) * 100))}%`;
   return (
     <div className={cn('relative mt-2 w-full overflow-hidden rounded-full bg-white/15 ring-1 ring-white/20', small ? 'h-2' : 'h-3.5')} role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value}>
       <div className="absolute inset-y-0 left-0 rounded-full bg-white/70 transition-[width] delay-300 duration-700 ease-out" style={{ width: pct }} />
       <div className={cn('absolute inset-y-0 left-0 rounded-full transition-[width] duration-200 ease-out', color)} style={{ width: pct }} />
+      {ticks?.map((t) => (
+        <div key={t} className="absolute inset-y-0 w-0.5 bg-gold shadow-[0_0_4px_rgba(255,200,80,0.9)]" style={{ left: `${t * 100}%` }} title={`Etappe ${Math.round(t * 100)} %`} data-testid="stage-tick" />
+      ))}
+    </div>
+  );
+}
+
+/** Kampf-Analyse: Werte im Vergleich zum Soll der Region und konkrete nächste Schritte */
+function Analysis({ a, onGo }: { a: FightAnalysis; onGo: (to: string) => void }) {
+  const rows: [string, number, number][] = [
+    ['Angriff', a.ratio.atk, a.recommended.atk],
+    ['Verteidigung', a.ratio.def, a.recommended.def],
+    ['Leben', a.ratio.hp, a.recommended.hp],
+  ];
+  return (
+    <div className="mt-3 rounded-2xl border p-3" data-testid="battle-analysis">
+      <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-gold">
+        <Lightbulb className="h-4 w-4" /> Woran lag es?
+      </div>
+      <div className="space-y-1.5">
+        {rows.map(([label, r, rec]) => (
+          <div key={label} className="flex items-center gap-2 text-xs">
+            <span className="w-24 shrink-0">{label}</span>
+            <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-fg/10">
+              <div className={cn('absolute inset-y-0 left-0 rounded-full', r >= 1 ? 'bg-accent' : r >= 0.9 ? 'bg-gold' : 'bg-danger')} style={{ width: `${Math.min(100, r * 100)}%` }} />
+            </div>
+            <span className="w-24 shrink-0 text-right tabular-nums text-muted">
+              {Math.round(r * 100)} % <span className="text-[10px]">(Soll {fmt(rec)})</span>
+            </span>
+          </div>
+        ))}
+      </div>
+      {a.tips.length > 0 && (
+        <ul className="mt-3 space-y-1.5" data-testid="battle-tips">
+          {a.tips.map((t) => (
+            <li key={t.id}>
+              {t.to ? (
+                <button className="flex w-full items-center gap-2 rounded-lg bg-fg/[0.04] px-2 py-1.5 text-left text-xs hover:bg-fg/[0.08]" onClick={() => onGo(t.to!)} data-testid={`tip-${t.id}`}>
+                  <span className="flex-1">{t.text}</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
+                </button>
+              ) : (
+                <p className="px-2 py-1 text-xs text-muted">{t.text}</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

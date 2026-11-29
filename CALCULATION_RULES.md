@@ -299,3 +299,9 @@ Angerechnete Trainings-kcal (siehe Anrechnungsquote) erhöhen auch die Makroziel
 - **Manuell:** „Anderes Obst gegessen“ zählt Portionen ohne Tagebuch-Eintrag (gespeichert im Tagesdatensatz `recovery.fruit`).
 - **Spiel:** +5 EP je Tag mit erreichtem Ziel; Obst-Serie (Krankentage unterbrechen nicht); Abzeichen „Garten der Hesperiden“ (7/30/100 Tage); Wochenauftrag „Frucht der Felder“ (3–7 Tage, nach bisherigem Schnitt); Station „Obstkorb“ (Ausbau nach Obsttagen: 0/7/30/90).
 - **Schnell buchen:** Apfel, Banane, Mandarine, Beeren als ein Stück bzw. eine Handvoll (vor 10 Uhr Frühstück, sonst Snack).
+
+## Niederlagen, Tagesform, Boss-Etappen (1.36.0)
+- **Tagesform:** Held und Gegner würfeln je Kampf eine Form von 0,85–1,15 (Angriff); Trefferstreuung 0,85–1,15; 10 % kritische Treffer (×1,5). Gegner/Elite: bis 12 Runden (vorher 8). Elite etwas schwächer (5 statt 5,5 Treffer, Angriff 13 % statt 16 % der Referenz-LP), Trupps 11 % statt 12 %.
+  - Wirkung (Mittel über alle Regionen, Held mit 100/90/80/70 % der Referenzwerte): Trupps 100/100/93/34 %, Elite 100/78/21/0 % (vorher Elite 100/0/0/0 % – ein harter Schalter).
+- **Niederlage (Rückzug):** Trostpreis „Lehrgeld“ – ein Viertel der Denare und 1 Eisen (Elite: 1 Eisen + 1 Silber). **Kampf-Analyse:** Angriff, Verteidigung und Leben im Vergleich zum Soll der Region; bis zu 4 Tipps mit Sprungziel: heute trainieren (Kampfgeist +15 %), empfohlene Stufe, Waffe/Fäuste, leere Rüstungsplätze bzw. stärkeres Set, Schmiede (wenn Material für +1…+3 reicht), schwache Tagesform. Auch nach Belagerungen mit wenig Schaden (unter 60 % des Tageshöchstwerts).
+- **Boss-Etappen:** Schaden an Bossen bleibt immer erhalten (kein Neustart). Zusätzlich Etappen bei 75 % und 40 % Rest-LP (Markierungen auf allen Boss-Leisten). Beim Unterschreiten: +(40 + 15 × Regionsnummer) Denare und 1 Silber (bei 40 %: + 1 Gold).

@@ -47,3 +47,29 @@ test('AK-124 Truhen-Szene, Ton-Menü oben rechts (Stumm, Regler) und Ton-Einstel
   await box.getByRole('tab', { name: 'Aus' }).click();
   await expect(box.getByTestId('slider-musicVolume')).toBeDisabled();
 });
+
+test('AK-128 Niederlage: Kampf-Analyse mit Tipps und Trostpreis; Boss-Etappen 75 %/40 %', async ({ page }) => {
+  await onboard(page);
+  await page.goto('/#/vorschau?kampf=niederlage');
+  const b = page.getByTestId('battle');
+  // Überspringen, falls der Kampf noch läuft (unter Last kann er schon vorbei sein)
+  await b.getByRole('button', { name: 'Überspringen' }).click({ timeout: 3000 }).catch(() => undefined);
+  await expect(b.getByTestId('fight-verdict')).toHaveText('Rückzug', { timeout: 15000 });
+  await expect(b.getByTestId('battle-consolation')).toContainText('Lehrgeld');
+  await expect(b.getByTestId('battle-mats')).toContainText('1 Eisen');
+  const a = b.getByTestId('battle-analysis');
+  await expect(a).toContainText('Woran lag es?');
+  await expect(a).toContainText('Angriff');
+  await expect(a.getByTestId('tip-kampfgeist')).toContainText('Heute trainieren');
+  await expect(a.getByTestId('tip-level')).toContainText('Stufe 10');
+  await a.getByTestId('tip-kampfgeist').click();
+  await expect(page).toHaveURL(/#\/training/);
+  await expect(page.getByTestId('battle')).toHaveCount(0);
+
+  await page.goto('/#/vorschau?kampf=etappe');
+  const s = page.getByTestId('battle');
+  await expect(s.getByTestId('stage-tick')).toHaveCount(2);
+  await s.getByRole('button', { name: 'Überspringen' }).click({ timeout: 3000 }).catch(() => undefined);
+  await expect(s.getByTestId('battle-stages')).toContainText('Etappe erreicht: Die Mauern wanken (75 %)', { timeout: 15000 });
+  await expect(s).toContainText('Dein Schaden bleibt');
+});

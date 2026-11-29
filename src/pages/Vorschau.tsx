@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { showChest } from '@/stores/battle';
+import { showChest, showFight } from '@/stores/battle';
+import { analyseDefeat, foeFor, referenceHero, simulateFight, stagesCrossed } from '@/domain/combat';
 import { armorItemId } from '@/domain/armor';
 import { renderSfx } from '@/audio/sfx';
 import { ALL_THEMES, renderTheme } from '@/audio/music';
@@ -16,11 +17,13 @@ export function Vorschau() {
   const armor: WornArmor = { head: q.get('kopf') === '1' ? idx : null, chest: idx, hands: idx, legs: idx, feet: idx, main: q.get('main'), off: q.get('off') };
   const title = [armor.main, armor.off].map((id) => weaponById(id)?.name).filter(Boolean).join(' + ');
   const chest = q.get('truhe');
+  const kampf = q.get('kampf');
   useEffect(() => {
     // Prüfhilfe: Ton offline rendern (Pegel-Test)
     (window as unknown as Record<string, unknown>).__fitcoreAudioTest = { renderSfx, renderTheme, ALL_THEMES };
     if (chest) showChest(DEMO_CHEST[chest] ?? DEMO_CHEST['1']!, 'Truhe am Wegrand', 'Arvernerhöhen');
-  }, [chest]);
+    if (kampf) showFight(demoFight(kampf));
+  }, [chest, kampf]);
   return (
     <div className="space-y-2" data-testid="vorschau">
       <div className="text-sm font-semibold">{title || 'Ohne Waffe'}</div>
@@ -42,3 +45,22 @@ const DEMO_CHEST: Record<string, Parameters<typeof showChest>[0]> = {
   '2': { loot: [], denare: 30, mats: { eisen: 2 } },
   '3': { loot: [armorItemId(31, 'head'), 'waffe-boss-01', armorItemId(25, 'legs')], denare: 120, mats: { eisen: 4, silber: 2, gold: 1 }, pity: true },
 };
+
+/** Beispiel-Kämpfe für die Vorschau (…/#/vorschau?kampf=niederlage|etappe) */
+function demoFight(kind: string): Parameters<typeof showFight>[0] {
+  if (kind === 'etappe') {
+    const foe = foeFor('arverner', 'hauptstadt', 'Vercingetorix');
+    const hero = { atk: 400, def: 400, hp: 4000 };
+    const left = Math.round(foe.hp * 0.8);
+    const result = simulateFight(hero, foe, 'demo-etappe', { foeHp: left });
+    const stages = stagesCrossed(left / foe.hp, result.foeHpEnd / foe.hp);
+    return { foe, hero, result, loot: [], denare: stages.length * 40, mats: { eisen: 1, silber: stages.length }, kampfgeist: true, regionName: 'Arvernerhöhen', bossHpMax: foe.hp, killed: false, stages: stages.map((st) => `${st.name} (${Math.round(st.at * 100)} %)`) };
+  }
+  const ref = referenceHero(4);
+  const hero = { atk: Math.round(ref.atk * 0.75), def: Math.round(ref.def * 0.8), hp: Math.round(ref.hp * 0.85) };
+  const foe = foeFor('drachenberge', 'elite', 'Bergtroll-Hauptmann');
+  let result = simulateFight(hero, foe, 'demo-0');
+  for (let i = 1; result.won && i < 50; i++) result = simulateFight(hero, foe, `demo-${i}`);
+  const analysis = analyseDefeat({ hero, regionIdx: 4, level: 8, kampfgeist: false, form: result.form, noWeapon: false, emptyArmorSlots: 1, canForge: true });
+  return { foe, hero, result, loot: [], denare: 6, mats: { eisen: 1, silber: 1 }, kampfgeist: false, regionName: 'Drachenberge', consolation: true, analysis };
+}

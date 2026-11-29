@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AP_CAP, AP_START, MAP_H, MAP_W, REGIONS, START_NODE, WORLD, apBalance, blocks, capitalOf, findPath, foeAvailable, neighbors, nodeById, regionAccess, replayWorld, revealed, type WorldEvent } from '@/domain/world';
-import { foeFor, heroStats, power, recommendedPower, referenceHero, simulateFight, winChance, SIEGE_CAP } from '@/domain/combat';
+import { analyseDefeat, stagesCrossed, foeFor, heroStats, power, recommendedPower, referenceHero, simulateFight, winChance, SIEGE_CAP } from '@/domain/combat';
 import { CAMPAIGN } from '@/domain/rpg';
 
 const init = (pos = START_NODE, conquered: { region: string; date: string }[] = []): WorldEvent => ({ k: 'init', at: '2026-11-24T08:00:00Z', date: '2026-11-24', pos, conquered });
@@ -76,7 +76,9 @@ describe('Kampf', () => {
       expect(winChance(referenceHero(i), foeFor(r.id, 'gegner', 'x')), r.id).toBeGreaterThan(0.9);
       expect(winChance(referenceHero(i), foeFor(r.id, 'elite', 'x')), r.id).toBeGreaterThan(0.8);
     }
-    expect(winChance(referenceHero(3), foeFor('drachenberge', 'elite', 'x'))).toBeLessThan(0.3);
+    // eine Region zu früh: Elite ist eine echte Herausforderung, zwei Regionen zu früh kaum machbar
+    expect(winChance(referenceHero(3), foeFor('drachenberge', 'elite', 'x'))).toBeLessThan(0.6);
+    expect(winChance(referenceHero(0), foeFor('nebelinseln', 'elite', 'x'))).toBeLessThan(0.1);
     expect(recommendedPower('kaiserstadt')).toBeGreaterThan(recommendedPower('arverner'));
   });
   it('Boss: höchstens ein Viertel pro Angriff → mindestens 4 Angriffe, Referenz braucht ~6', () => {
@@ -99,5 +101,40 @@ describe('Kampf', () => {
     const foe = foeFor('arverner', 'gegner', 'x');
     expect(simulateFight(geared, foe, 'k', { kampfgeist: true }).blows[0]!.dmg).toBeGreaterThanOrEqual(simulateFight(geared, foe, 'k').blows[0]!.dmg);
     expect(simulateFight(geared, foe, 'same').blows).toEqual(simulateFight(geared, foe, 'same').blows);
+  });
+});
+
+describe('Kampf: weichere Kurve, Etappen, Analyse', () => {
+  it('knapp unter dem Soll ist gewinnbar statt aussichtslos (Tagesform, kritische Treffer)', () => {
+    let elite90 = 0;
+    let gegner80 = 0;
+    for (let i = 0; i < REGIONS.length; i++) {
+      const ref = referenceHero(i);
+      const k = (f: number) => ({ atk: ref.atk * f, def: ref.def * f, hp: ref.hp * f });
+      elite90 += winChance(k(0.9), foeFor(REGIONS[i]!.id, 'elite', 'x')) / REGIONS.length;
+      gegner80 += winChance(k(0.8), foeFor(REGIONS[i]!.id, 'gegner', 'x')) / REGIONS.length;
+    }
+    expect(elite90).toBeGreaterThan(0.6);
+    expect(gegner80).toBeGreaterThan(0.8);
+    const f = simulateFight(referenceHero(2), foeFor('nebelinseln', 'gegner', 'x'), 'form');
+    expect(f.form).toBeGreaterThanOrEqual(0.85);
+    expect(f.form).toBeLessThanOrEqual(1.15);
+  });
+  it('Boss-Etappen bei 75 % und 40 % Rest-LP, jede nur beim Unterschreiten', () => {
+    expect(stagesCrossed(1, 0.8)).toEqual([]);
+    expect(stagesCrossed(1, 0.75).map((s) => s.at)).toEqual([0.75]);
+    expect(stagesCrossed(0.8, 0.3).map((s) => s.at)).toEqual([0.75, 0.4]);
+    expect(stagesCrossed(0.7, 0.5)).toEqual([]);
+    expect(stagesCrossed(0.45, 0).map((s) => s.at)).toEqual([0.4]);
+  });
+  it('Analyse nennt Kampfgeist, Stufe, leere Plätze und Schmiede mit Ziel', () => {
+    const ref = referenceHero(4);
+    const a = analyseDefeat({ hero: { atk: ref.atk * 0.8, def: ref.def * 0.9, hp: ref.hp }, regionIdx: 4, level: 7, kampfgeist: false, form: 0.88, noWeapon: false, emptyArmorSlots: 2, canForge: true });
+    expect(a.ratio.atk).toBeCloseTo(0.8, 2);
+    expect(a.tips.map((t) => t.id)).toEqual(['kampfgeist', 'level', 'weapon', 'armor']);
+    expect(a.tips[0]!.to).toBe('/training');
+    expect(a.tips[1]!.text).toContain('Stufe 10');
+    const b = analyseDefeat({ hero: ref, regionIdx: 4, level: 10, kampfgeist: true, form: 0.86, noWeapon: false, emptyArmorSlots: 0, canForge: true });
+    expect(b.tips.map((t) => t.id)).toEqual(['forge', 'form']);
   });
 });
