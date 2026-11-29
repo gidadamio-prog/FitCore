@@ -7,6 +7,8 @@ import { gearExtra } from '@/domain/gear';
 import { ARMOR_CLASS_MIN_RANK, ARMOR_SLOTS, isEarnedOnly, armorItemId, armorPrice, fullArmorSet, parseArmorId, updateBonusLog, type BonusLogEntry } from '@/domain/armor';
 import type { GameState } from '@/domain/gamification';
 import { today, uid } from '@/domain/dates';
+import { canAllocate, respecCost, sanitizeSkills, sanitizeTalents, skillSlots, unlockedSkills } from '@/domain/talents';
+import { heroTalents } from '@/domain/gear';
 
 export async function saveHero(h: Omit<Hero, 'id' | 'createdAt'> & Partial<Pick<Hero, 'id' | 'createdAt'>>) {
   const name = h.name.trim();
@@ -92,6 +94,7 @@ export function extraPrices(purchases: string[]) {
   return Object.fromEntries(
     purchases.flatMap((p) => {
       if (p.startsWith('item-')) return [[p, 0]];
+      if (p.startsWith('talentreset:')) return [[p, Number(p.split(':')[2]) || 0]];
       const w = weaponById(p);
       if (w) return [[p, weaponPrice(w)]];
       const a = parseArmorId(p);
@@ -259,4 +262,59 @@ export async function equip(kind: 'palette' | 'title' | 'frame', value: string |
   if (!s.hero) throw new Error('Erschaffe zuerst deinen Helden.');
   const patch: Partial<Hero> = kind === 'palette' ? { palette: (value ?? 'imperium') as Hero['palette'] } : kind === 'frame' ? { frame: (value ?? 'bronze') as Hero['frame'] } : { title: value };
   await setSetting('hero', { ...s.hero, ...patch });
+}
+
+// ---------------------------------------------------------------------------
+// Talentbaum
+// ---------------------------------------------------------------------------
+
+/** Neu verteilen: bisher Zurückgesetztes zählt mit (das erste Mal kostenlos) */
+export const talentResets = (purchases: string[]) => purchases.filter((p) => p.startsWith('talentreset:')).length;
+
+/**
+ * Talente übernehmen: nur Ergänzungen der bisherigen Auswahl (Entfernen geht über „Neu verteilen“). Neu freigeschaltete
+ * Fähigkeiten rücken automatisch in freie Plätze.
+ */
+export async function learnTalents(add: string[], game: GameState) {
+  const s = await getSettings();
+  if (!s.hero) throw new Error('Erschaffe zuerst deinen Helden.');
+  const level = game.level.level;
+  const cur = heroTalents(s.hero, level);
+  const next = [...cur.talents];
+  for (const id of add) {
+    const ok = canAllocate(id, next, level);
+    if (!ok.ok) throw new Error(ok.reason);
+    next.push(id);
+  }
+  const before = new Set(unlockedSkills(cur.talents));
+  const fresh = unlockedSkills(next).filter((x) => !before.has(x));
+  const skills = sanitizeSkills([...cur.skills, ...fresh], next, level);
+  await setSetting('hero', { ...s.hero, talents: next, skills });
+  return { learned: add.length, newSkills: fresh };
+}
+
+/** Fähigkeiten-Plätze setzen (Reihenfolge = Vorrang im Kampf) */
+export async function setSkills(skills: string[], game: GameState) {
+  const s = await getSettings();
+  if (!s.hero) throw new Error('Erschaffe zuerst deinen Helden.');
+  const level = game.level.level;
+  const talents = sanitizeTalents(s.hero.talents, level);
+  if (skills.length > skillSlots(level)) throw new Error(`Nur ${skillSlots(level)} Plätze.`);
+  const clean = sanitizeSkills(skills, talents, level);
+  await setSetting('hero', { ...s.hero, talents, skills: clean });
+  return clean;
+}
+
+/** Baum zurücksetzen – das erste Mal kostenlos, danach 10 Denare je gelerntem Knoten */
+export async function resetTalents(game: GameState) {
+  const s = await getSettings();
+  if (!s.hero) throw new Error('Erschaffe zuerst deinen Helden.');
+  const talents = sanitizeTalents(s.hero.talents, game.level.level);
+  if (!talents.length) throw new Error('Noch nichts gelernt.');
+  const price = respecCost(talents.length, talentResets(s.purchases));
+  const { balance } = denare(game.xp, s.purchases, game.bonusDenare, extraPrices(s.purchases));
+  if (balance < price) throw new Error(`Neu verteilen kostet ${price} Denare – dir fehlen ${price - balance}.`);
+  await setSetting('purchases', [...s.purchases, `talentreset:${uid()}:${price}`]);
+  await setSetting('hero', { ...s.hero, talents: [], skills: [] });
+  return price;
 }

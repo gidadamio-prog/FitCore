@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { showChest, showFight } from '@/stores/battle';
-import { analyseDefeat, foeFor, referenceHero, simulateFight, stagesCrossed } from '@/domain/combat';
+import { analyseDefeat, foeFor, referenceBuild, referenceHero, simulateFight, stagesCrossed } from '@/domain/combat';
 import { armorItemId } from '@/domain/armor';
 import { renderSfx } from '@/audio/sfx';
 import { ALL_THEMES, renderTheme } from '@/audio/music';
@@ -46,8 +46,16 @@ const DEMO_CHEST: Record<string, Parameters<typeof showChest>[0]> = {
   '3': { loot: [armorItemId(31, 'head'), 'waffe-boss-01', armorItemId(25, 'legs')], denare: 120, mats: { eisen: 4, silber: 2, gold: 1 }, pity: true },
 };
 
-/** Beispiel-Kämpfe für die Vorschau (…/#/vorschau?kampf=niederlage|etappe) */
+/** Beispiel-Kämpfe für die Vorschau (…/#/vorschau?kampf=niederlage|etappe|faehigkeiten) */
 function demoFight(kind: string): Parameters<typeof showFight>[0] {
+  if (kind === 'faehigkeiten') {
+    // Magier (Feuerball, Frostnova, Meteor) gegen die Elite in Sobeks Delta
+    const hero = referenceBuild(6, 'magier', 1.1);
+    const foe = foeFor('sobekdelta', 'elite', 'Priester des Sobek');
+    let result = simulateFight(hero, foe, 'demo-f0');
+    for (let i = 1; !result.won && i < 50; i++) result = simulateFight(hero, foe, `demo-f${i}`);
+    return { foe, hero, result, loot: [], denare: 48, mats: { eisen: 2, silber: 1 }, kampfgeist: true, regionName: 'Sobeks Delta' };
+  }
   if (kind === 'etappe') {
     const foe = foeFor('arverner', 'hauptstadt', 'Vercingetorix');
     const hero = { atk: 400, def: 400, hp: 4000 };
@@ -61,6 +69,6 @@ function demoFight(kind: string): Parameters<typeof showFight>[0] {
   const foe = foeFor('drachenberge', 'elite', 'Bergtroll-Hauptmann');
   let result = simulateFight(hero, foe, 'demo-0');
   for (let i = 1; result.won && i < 50; i++) result = simulateFight(hero, foe, `demo-${i}`);
-  const analysis = analyseDefeat({ hero, regionIdx: 4, level: 8, kampfgeist: false, form: result.form, noWeapon: false, emptyArmorSlots: 1, canForge: true });
+  const analysis = analyseDefeat({ hero, regionIdx: 4, level: 8, kampfgeist: false, form: result.form, noWeapon: false, emptyArmorSlots: 1, canForge: true, freePoints: 6 });
   return { foe, hero, result, loot: [], denare: 6, mats: { eisen: 1, silber: 1 }, kampfgeist: false, regionName: 'Drachenberge', consolation: true, analysis };
 }

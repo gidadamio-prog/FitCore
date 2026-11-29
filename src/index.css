@@ -309,3 +309,11 @@ html[data-reduce-motion] *, html[data-reduce-motion] *::before, html[data-reduce
     transition: none;
   }
 }
+
+/* Talentbaum: lernbare Knoten pulsieren leicht */
+@keyframes talent-pulse {
+  0%, 100% { stroke-opacity: 0.15; }
+  50% { stroke-opacity: 0.7; }
+}
+.talent-pulse { animation: talent-pulse 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .talent-pulse { animation: none; } }

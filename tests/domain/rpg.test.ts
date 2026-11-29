@@ -14,6 +14,7 @@ import {
   encodeShare,
   exerciseMastery,
   heroLevel,
+  xpForLevel,
   shadowDuel,
   toRoman,
   triumphWeek,
@@ -42,14 +43,19 @@ const base = (over: Partial<GameInput> = {}): GameInput => ({
 });
 
 describe('Stufe & Attribute', () => {
-  it('Stufe aus EP: 40·(L−1)², gedeckelt bei 99', () => {
+  it('Stufe aus EP: 28·(L−1)^1,8, Stufe 75 nach etwa einem Jahr, gedeckelt bei 99', () => {
     expect(heroLevel(0).level).toBe(1);
-    expect(heroLevel(39).level).toBe(1);
-    expect(heroLevel(40).level).toBe(2);
-    expect(heroLevel(3240).level).toBe(10);
-    expect(heroLevel(3239).level).toBe(9);
+    expect(heroLevel(27).level).toBe(1);
+    expect(heroLevel(28).level).toBe(2);
+    expect(xpForLevel(10)).toBe(1461);
+    expect(heroLevel(1461).level).toBe(10);
+    expect(heroLevel(1460).level).toBe(9);
+    // ~180 EP am Tag → Stufe 75 nach ungefähr einem Jahr
+    expect(xpForLevel(75) / 180).toBeGreaterThan(300);
+    expect(xpForLevel(75) / 180).toBeLessThan(400);
     expect(heroLevel(10_000_000).level).toBe(99);
-    expect(heroLevel(100).progress).toBeCloseTo((100 - 40) / (160 - 40), 5);
+    for (let l = 2; l < 99; l++) expect(heroLevel(xpForLevel(l)).level).toBe(l);
+    expect(heroLevel(50).progress).toBeCloseTo((50 - 28) / (xpForLevel(3) - 28), 5);
   });
   it('Klasse gibt +10 % auf das Hauptattribut', () => {
     const facts = [fact('2026-01-01', { volume: 50000 })];

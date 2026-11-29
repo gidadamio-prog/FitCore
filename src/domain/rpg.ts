@@ -132,6 +132,10 @@ export interface Hero {
   armorHidden?: string[];
   /** Färbung des Rüstungsstoffs (Farb-ID, leer = Original) */
   armorColor?: string;
+  /** Talentbaum: gelernte Knoten in Lernreihenfolge (siehe domain/talents) */
+  talents?: string[];
+  /** Ausgerüstete Fähigkeiten (Plätze); fehlt = automatisch die ersten freigeschalteten */
+  skills?: string[];
   /** Frisur, Bart und Farben (siehe domain/appearance) */
   look?: { hair?: string | null; beard?: string | null; scar?: string | null; tattoo?: string | null; eyes?: string | null; hairColor?: string; beardColor?: string };
 }
@@ -141,10 +145,18 @@ export interface Hero {
 // ---------------------------------------------------------------------------
 
 export const MAX_LEVEL = 99;
-export const xpForLevel = (level: number) => 40 * (level - 1) ** 2;
+/**
+ * EP-Kurve: 28 × (Stufe − 1)^1,8. Bei rund 180 EP am Tag (Protokoll, Training, Aufträge) ist Stufe 75 nach etwa einem
+ * Jahr erreicht; die ersten Stufen kommen schnell (Stufe 10 nach gut einer Woche).
+ */
+export const XP_CURVE = { k: 28, p: 1.8 } as const;
+export const xpForLevel = (level: number) => (level <= 1 ? 0 : Math.round(XP_CURVE.k * (level - 1) ** XP_CURVE.p));
 
 export function heroLevel(xp: number) {
-  const level = Math.min(MAX_LEVEL, Math.floor(Math.sqrt(Math.max(0, xp) / 40)) + 1);
+  const x = Math.max(0, xp);
+  let level = Math.min(MAX_LEVEL, Math.max(1, Math.floor((x / XP_CURVE.k) ** (1 / XP_CURVE.p)) + 1));
+  while (level < MAX_LEVEL && xpForLevel(level + 1) <= x) level++;
+  while (level > 1 && xpForLevel(level) > x) level--;
   const cur = xpForLevel(level);
   const next = level < MAX_LEVEL ? xpForLevel(level + 1) : null;
   return { level, cur, next, progress: next ? (xp - cur) / (next - cur) : 1, toNext: next ? next - xp : 0 };

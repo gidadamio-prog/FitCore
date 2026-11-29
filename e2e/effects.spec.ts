@@ -61,7 +61,7 @@ test('AK-128 Niederlage: Kampf-Analyse mit Tipps und Trostpreis; Boss-Etappen 75
   await expect(a).toContainText('Woran lag es?');
   await expect(a).toContainText('Angriff');
   await expect(a.getByTestId('tip-kampfgeist')).toContainText('Heute trainieren');
-  await expect(a.getByTestId('tip-level')).toContainText('Stufe 10');
+  await expect(a.getByTestId('tip-level')).toContainText('Stufe 28');
   await a.getByTestId('tip-kampfgeist').click();
   await expect(page).toHaveURL(/#\/training/);
   await expect(page.getByTestId('battle')).toHaveCount(0);
