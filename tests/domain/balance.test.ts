@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { creditTrainingEnergy, dayBudget, goalForDate, trainingEnergyItems } from '@/domain/balance';
+import { creditTrainingEnergy, dayBudget, goalForDate, STEP_BASELINE, stepsEnergy, stepsEnergyItem, trainingEnergyItems, weightAt } from '@/domain/balance';
 import { workout } from './fixtures';
 import type { GoalVersion } from '@/domain/types';
 
@@ -46,5 +46,38 @@ describe('Zielhistorie (AK-015)', () => {
     expect(goalForDate(goals, '2026-01-15')!.calorieTarget).toBe(2000);
     expect(goalForDate(goals, '2026-02-01')!.calorieTarget).toBe(1850);
     expect(goalForDate(goals, '2025-12-31')).toBeUndefined();
+  });
+});
+
+describe('Schritte anrechnen', () => {
+  const p = { activityLevel: 'light' as const, heightCm: 180 };
+  it('nur Schritte über der Alltags-Basis: 12.000 bei „leicht aktiv“, 180 cm, 80 kg → +6.000 ≈ 4,5 km ≈ 179 kcal', () => {
+    expect(STEP_BASELINE.light).toBe(6000);
+    const e = stepsEnergy(12000, p, 80);
+    expect(e).toMatchObject({ baseline: 6000, extraSteps: 6000, km: 4.5 });
+    expect(e.kcal).toBe(Math.round(0.5 * 80 * (6000 * 1.8 * 0.415) / 1000)); // 179
+    expect(stepsEnergy(5000, p, 80).kcal).toBe(0);
+    expect(stepsEnergy(12000, { ...p, stepBaseline: 10000 }, 80).extraSteps).toBe(2000);
+  });
+  it('abgeschaltet, ohne Gewicht oder unter der Basis: kein Posten', () => {
+    expect(stepsEnergyItem(12000, { ...p, stepCredit: false }, 80)).toBeNull();
+    expect(stepsEnergyItem(12000, p, undefined)).toBeNull();
+    expect(stepsEnergyItem(5000, p, 80)).toBeNull();
+    expect(stepsEnergyItem(12000, p, 80)).toMatchObject({ kind: 'steps', kcal: 179 });
+  });
+  it('Quote gilt auch für Schritte; „bereits enthalten“ kürzt nur Training, nicht Schritte', () => {
+    const steps = stepsEnergyItem(12000, p, 80)!;
+    const r = creditTrainingEnergy([steps], { creditPct: 50, activityIncludesTraining: true, includedTrainingKcal: 300 });
+    expect(r).toMatchObject({ rawKcal: 179, alreadyIncludedKcal: 0, creditableKcal: 179, creditedKcal: 90 });
+    const w = trainingEnergyItems([workout('1', '2026-01-01', [], { estimatedKcal: 400 })], []);
+    const r2 = creditTrainingEnergy([...w, steps], { creditPct: 50, activityIncludesTraining: true, includedTrainingKcal: 300 });
+    expect(r2).toMatchObject({ rawKcal: 579, alreadyIncludedKcal: 300, creditableKcal: 279, creditedKcal: 140 });
+  });
+  it('Gewicht am Tag: letzte Messung bis dahin, sonst die früheste', () => {
+    const m = [{ date: '2026-11-10', weightKg: 82 }, { date: '2026-11-20', weightKg: 80 }, { date: '2026-11-25' }];
+    expect(weightAt(m, '2026-11-22')).toBe(80);
+    expect(weightAt(m, '2026-11-15')).toBe(82);
+    expect(weightAt(m, '2026-11-01')).toBe(82);
+    expect(weightAt([], '2026-11-01')).toBeUndefined();
   });
 });

@@ -8,7 +8,7 @@ import { DEFAULT_MEAL_SPLIT, effectiveSplit, splitKcal } from '@/domain/nutritio
 import { setSetting, updateProfile } from '@/data/profileRepo';
 import { download, diaryCSV, exportBackup, markBackupDone, measurementsCSV, restoreBackup, saveBackupToCloud, wipeAllData, workoutsCSV } from '@/data/backup';
 import { db } from '@/data/db';
-import { goalForDate } from '@/domain/balance';
+import { goalForDate, STEP_BASELINE, stepBaselineFor, stepsEnergy, weightAt } from '@/domain/balance';
 import { today, uid } from '@/domain/dates';
 import { confirmDialog, toast } from '@/stores/ui';
 import { firstError } from '@/domain/schemas';
@@ -219,7 +219,56 @@ function EnergySettings({ profile }: { profile: Profile }) {
           </div>
         )}
       </div>
+      <StepCreditSettings profile={profile} set={set} />
     </Card>
+  );
+}
+
+/** Schritte über der Alltags-Basis des Aktivitätsfaktors anrechnen */
+function StepCreditSettings({ profile, set }: { profile: Profile; set: (patch: Partial<Profile>) => void }) {
+  const on = profile.stepCredit !== false;
+  const auto = STEP_BASELINE[profile.activityLevel];
+  const [base, setBase] = useState<number | undefined>(profile.stepBaseline);
+  const measurements = useMeasurements();
+  const weight = weightAt(measurements, today());
+  const example = weight ? stepsEnergy(stepBaselineFor(profile) + 5000, profile, weight) : null;
+  return (
+    <div className="space-y-2 border-t pt-4" data-testid="step-credit">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="text-sm font-medium">Schritte anrechnen</div>
+          <div className="text-xs text-muted">Nur Schritte über deinem Alltag zählen – der steckt schon im Aktivitätsfaktor. Angerechnet wird mit derselben Quote wie Training.</div>
+        </div>
+        <Switch label="Schritte anrechnen" checked={on} onChange={(v) => set({ stepCredit: v })} />
+      </div>
+      {on && (
+        <>
+          <div className="flex items-end gap-2">
+            <Field label="Alltags-Schritte (Basis)" className="flex-1" hint={`Ohne eigenen Wert: ${fmt(auto)} für „${ACTIVITY_LABELS[profile.activityLevel]}“.`}>
+              {(id) => <NumberInput id={id} value={base} placeholder={String(auto)} onValue={setBase} />}
+            </Field>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (base == null) return set({ stepBaseline: undefined });
+                if (!(base >= 0 && base <= 40000)) return toast('Basis muss zwischen 0 und 40.000 Schritten liegen.', 'error');
+                set({ stepBaseline: Math.round(base) });
+              }}
+            >
+              Speichern
+            </Button>
+          </div>
+          <div className="text-xs text-muted" data-testid="step-credit-example">
+            Aktuell: Basis <b>{fmt(stepBaselineFor(profile))}</b> Schritte
+            {example && (
+              <>
+                {' '}· Beispiel: 5.000 Schritte mehr ≈ {example.km.toLocaleString('de-DE')} km ≈ {fmt(example.kcal)} kcal, davon {profile.trainingCreditPct} % = <b>{fmt(Math.round((example.kcal * profile.trainingCreditPct) / 100))} kcal</b> angerechnet
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 

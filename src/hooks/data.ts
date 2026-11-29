@@ -2,7 +2,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/data/db';
 import { getSettings, DEFAULT_MEAL_DEFS, DEFAULT_SETTINGS, type AppSettings } from '@/data/profileRepo';
-import { buildDaySummary } from '@/data/daySummary';
+import { buildDaySummary, loadStepsInput } from '@/data/daySummary';
 
 export const useProfile = () => useLiveQuery(() => db.profile.get('me').then((p) => p ?? null), []);
 export const useGoals = () => useLiveQuery(() => db.goals.toArray(), []) ?? [];
@@ -26,14 +26,15 @@ export const useAllEntries = () => useLiveQuery(() => db.diary.toArray(), []) ??
 
 export function useDaySummary(date: string) {
   return useLiveQuery(async () => {
-    const [profile, goals, entries, workouts, cardio, water] = await Promise.all([
+    const [profile, goals, entries, workouts, cardio, water, steps] = await Promise.all([
       db.profile.get('me'),
       db.goals.toArray(),
       db.diary.where('date').equals(date).sortBy('createdAt'),
       db.workouts.where('date').equals(date).toArray(),
       db.cardio.where('date').equals(date).toArray(),
       db.water.where('date').equals(date).toArray(),
+      loadStepsInput(date),
     ]);
-    return buildDaySummary(date, profile, goals, entries, workouts, cardio, water.reduce((a, w) => a + w.ml, 0));
+    return buildDaySummary(date, profile, goals, entries, workouts, cardio, water.reduce((a, w) => a + w.ml, 0), steps);
   }, [date]);
 }

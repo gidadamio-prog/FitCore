@@ -255,3 +255,14 @@ Angerechnete Trainings-kcal (siehe Anrechnungsquote) erhöhen auch die Makroziel
 ## Figur auf dem Heldenblatt (1.31.1)
 - Die Figur füllt die Mitte zwischen den Ausrüstungsplätzen (max. 260 px breit, vorher fest 128 px).
 - Küchen-Kopfbedeckungen sitzen bis zur Stirn wie die übrigen Hüte (`--kopf-tiefer` in `scripts/armor/process_extra.py`).
+
+## Schritte nachtragen (1.31.2)
+- In der aufgeklappten Station „Wanderpfad“ ist die 7-Tage-Leiste antippbar: Tag wählen, Schritte eintragen oder +1.000. Standard ist heute; die Kachel zeigt immer heute.
+- Nachgetragene Tage zählen wie sonst auch (Schrittziel, Aufträge, Serien), weil alles aus den gespeicherten Tagen berechnet wird. Das Schrittziel vergangener Tage ist das Grundziel ohne Set-Bonus.
+
+## Schritte anrechnen (1.32.0)
+- Der Aktivitätsfaktor enthält schon Alltagsbewegung. Basis nach Aktivitätsniveau (grob nach Tudor-Locke): sitzend 4.000, leicht aktiv 6.000, mäßig aktiv 8.500, sehr aktiv 11.000, extrem aktiv 13.500 Schritte. In den Einstellungen (Energie) als eigener Wert überschreibbar.
+- Nur Schritte **über** der Basis zählen: Strecke = Zusatzschritte × Schrittlänge (41,5 % der Körpergröße); Energie = 0,5 kcal × kg Körpergewicht × km (netto über dem Ruheumsatz). Gewicht = letzte Messung bis zu dem Tag.
+- Der Schritt-Posten läuft wie Training durch die Anrechnungsquote (Standard 50 %). „Training ist bereits im Aktivitätsfaktor enthalten“ kürzt nur Training, nicht die Schritte (die sind schon um die Basis bereinigt).
+- Beispiel: 180 cm, 80 kg, leicht aktiv, 15.000 Schritte → +9.000 ≈ 6,7 km ≈ 269 kcal → 50 % = +135 kcal Tagesbudget.
+- Abschaltbar („Schritte anrechnen“, Standard an). Wirkt auch auf Mahlzeitenziele und rückwirkend auf nachgetragene Tage.

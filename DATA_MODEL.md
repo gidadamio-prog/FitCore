@@ -4,7 +4,7 @@ Typdefinitionen: `src/domain/types.ts`. Schema & Migrationen: `src/data/db.ts`.
 
 | Tabelle | Schlüssel / Indizes | Inhalt |
 |---|---|---|
-| profile | `id` (= "me") | Name, Geburtsdatum, Geschlecht (für Formeln), Größe, Aktivität, Erfahrung, Equipment, besondere Situation, Zielgewicht, Anrechnungsquote, „Training im Aktivitätsfaktor“ + enthaltene kcal |
+| profile | `id` (= "me") | Name, Geburtsdatum, Geschlecht (für Formeln), Größe, Aktivität, Erfahrung, Equipment, besondere Situation, Zielgewicht, Anrechnungsquote, „Training im Aktivitätsfaktor“ + enthaltene kcal, Schritte anrechnen (`stepCredit`) + eigene Alltags-Basis (`stepBaseline`) |
 | goals | `++id`, effectiveFrom | **Versionierte** Ziele: Hauptziel, Nebenziele, Rate kg/Woche, Strategie, Formel, BMR, TDEE, Anpassung, kcal-/Makroziele, manuell-Flags, Grund |
 | foods | id, name, barcode, source, favorite, useCount, lastUsedAt | Lebensmittel (OFF/USDA/eigen), `per100` (null = unbekannt), Portionen, Quelle/Lizenz/URL, kcal-Herkunft |
 | diary | id, date, meal, foodId, recipeId, [date+meal] | Einträge mit Menge/Einheit/Gramm, optional Zubereitung `prep` (dann ist `per100` darauf umgerechnet), **Snapshot `per100`** und berechneten Nährwerten |
