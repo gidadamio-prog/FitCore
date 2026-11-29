@@ -18,8 +18,9 @@ export function AudioHost() {
   useEffect(() => onAudioChange(() => setUnlocked(isUnlocked())), []);
   const musicOn = !s.muted && s.music !== 'off';
   useEffect(() => {
-    setAudioConfig({ fx: !s.muted && s.soundFx, music: musicOn, volume: Math.max(0, Math.min(1, s.volume)) });
-  }, [s.muted, s.soundFx, musicOn, s.volume]);
+    const c = (v: number) => Math.max(0, Math.min(1, v));
+    setAudioConfig({ fx: !s.muted && s.soundFx, music: musicOn, volume: c(s.volume), musicVolume: c(s.musicVolume), fxVolume: c(s.fxVolume) });
+  }, [s.muted, s.soundFx, musicOn, s.volume, s.musicVolume, s.fxVolume]);
   const inGame = GAME_AREAS.some((a) => pathname.startsWith(a));
   const theme: ThemeId | null = !musicOn ? null : fight ? 'kampf' : s.music === 'all' || inGame ? 'lager' : null;
   useEffect(() => {

@@ -3,7 +3,23 @@ import { expect, type Page } from '@playwright/test';
 export const year30 = `${new Date().getFullYear() - 30}-01-01`;
 
 /** Onboarding über die echte UI: 80 kg, 180 cm, 30 J., männlich, leicht aktiv, Abnehmen (Standardrate). */
-export async function onboard(page: Page, name = 'Giuliano') {
+/**
+ * Feiern, die unter Last verspätet erscheinen und einen Klick verdecken würden, automatisch wegklicken.
+ * (Nicht für Tests, die den Inhalt der Feiern prüfen.)
+ */
+export async function autoDismissCelebrations(page: Page) {
+  const dlg = page.getByRole('dialog').filter({ has: page.getByTestId('celebration-title') });
+  await page.addLocatorHandler(
+    page.getByTestId('celebration-title').first(),
+    async () => {
+      await dlg.getByRole('button', { name: /^(Ave!|Weiter|Überspringen)$/ }).first().click({ timeout: 3000 }).catch(() => undefined);
+    },
+    { noWaitAfter: true },
+  );
+}
+
+export async function onboard(page: Page, name = 'Giuliano', opts: { keepCelebrations?: boolean } = {}) {
+  if (!opts.keepCelebrations) await autoDismissCelebrations(page);
   await page.goto('/');
   await page.getByLabel('Name').fill(name);
   await page.getByLabel('Geburtsdatum').fill(year30);
@@ -86,7 +102,8 @@ export async function dismissCelebrations(page: Page) {
     } catch {
       return;
     }
-    await btn.first().click();
+    // kann inzwischen vom automatischen Wegklicken geschlossen sein
+    await btn.first().click({ timeout: 2000 }).catch(() => undefined);
   }
 }
 

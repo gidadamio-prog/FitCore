@@ -8,13 +8,20 @@ export interface AudioConfig {
   music: boolean;
   /** Gesamtlautstärke 0–1 */
   volume: number;
+  /** Musik-Lautstärke 0–1 */
+  musicVolume: number;
+  /** Effekt-Lautstärke 0–1 */
+  fxVolume: number;
 }
+/** Bus-Pegel bei Regler 100 % (Musik bleibt unter den Effekten) */
+const MUSIC_MAX = 0.8;
+const FX_MAX = 1.25;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
 let fxBus: GainNode | null = null;
 let musicBus: GainNode | null = null;
-let cfg: AudioConfig = { fx: true, music: false, volume: 0.6 };
+let cfg: AudioConfig = { fx: true, music: false, volume: 0.6, musicVolume: 0.7, fxVolume: 0.8 };
 let unlocked = false;
 const listeners = new Set<() => void>();
 
@@ -35,7 +42,8 @@ export function audioCtx(): AudioContext | null {
     master.gain.value = cfg.volume;
     fxBus = ctx.createGain();
     musicBus = ctx.createGain();
-    musicBus.gain.value = 0.55;
+    musicBus.gain.value = cfg.musicVolume * MUSIC_MAX;
+    fxBus.gain.value = cfg.fxVolume * FX_MAX;
     fxBus.connect(master);
     musicBus.connect(master);
     master.connect(limiter).connect(ctx.destination);
@@ -51,6 +59,8 @@ export const isUnlocked = () => unlocked;
 export function setAudioConfig(next: AudioConfig) {
   cfg = next;
   if (master && ctx) master.gain.setTargetAtTime(next.volume, ctx.currentTime, 0.05);
+  if (musicBus && ctx) musicBus.gain.setTargetAtTime(next.musicVolume * MUSIC_MAX, ctx.currentTime, 0.05);
+  if (fxBus && ctx) fxBus.gain.setTargetAtTime(next.fxVolume * FX_MAX, ctx.currentTime, 0.05);
   listeners.forEach((l) => l());
 }
 
