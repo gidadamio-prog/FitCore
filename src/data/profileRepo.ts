@@ -151,6 +151,8 @@ export const DEFAULT_MEAL_DEFS: MealDef[] = [
 export interface AppSettings {
   theme: 'system' | 'light' | 'dark';
   waterGoalMl: number;
+  /** Obst-Portionen pro Tag */
+  fruitGoal: number;
   customMeals: MealDef[];
   usdaApiKey: string;
   externalSearchConsent: boolean;
@@ -205,6 +207,7 @@ export type Rival = ShareCard & { importedAt: string };
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'dark',
   waterGoalMl: 2500,
+  fruitGoal: 1,
   customMeals: [],
   usdaApiKey: '',
   externalSearchConsent: true,

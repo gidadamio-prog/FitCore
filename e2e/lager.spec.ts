@@ -82,3 +82,32 @@ test('AK-120 Navigation und Startseite: Held-Bereich, Boss am Kartentisch, Woche
     await expect(page.getByTestId('secret-fruehaufsteher')).toContainText('???');
   }
 });
+
+test('AK-127 Obstkorb: Obst aus dem Tagebuch zählt, Schnell-Buchen, anderes Obst manuell, Tagesziel', async ({ page }) => {
+  await onboard(page);
+  const tile = page.getByTestId('station-obst');
+  await expect(tile).toContainText('Noch kein Obst heute');
+  await expect(page.getByTestId('fruit-today')).toHaveText('0');
+  // Apfel direkt von der Kachel → Tagebuch-Eintrag, Ziel erreicht
+  await tile.getByRole('button', { name: 'Apfel buchen' }).click();
+  await expect(page.getByTestId('fruit-today')).toHaveText('1');
+  await expect(tile).toContainText('Obst-Ziel erreicht');
+  // Aufklappen: Tagebuch-Obst wird genannt, Ziel auf 3, Beeren + anderes Obst
+  await openStation(page, 'Obstkorb');
+  const scene = page.getByTestId('station-obst');
+  await expect(scene).toContainText('Aus dem Tagebuch: Apfel');
+  await scene.getByRole('button', { name: 'Obst-Ziel erhöhen' }).click();
+  await scene.getByRole('button', { name: 'Obst-Ziel erhöhen' }).click();
+  await expect(scene.getByTestId('fruit-goal')).toHaveText('3');
+  await expect(scene).toContainText('noch 2 Portionen');
+  await scene.getByRole('button', { name: 'Beeren buchen' }).click();
+  await expect(page.getByTestId('fruit-today')).toHaveText('2');
+  await scene.getByTestId('fruit-manual-plus').click();
+  await expect(scene).toContainText('(1 heute)');
+  await expect(page.getByTestId('fruit-today')).toHaveText('3');
+  await expect(scene).toContainText('Obst-Ziel erreicht');
+  // Im Tagebuch stehen Apfel und Heidelbeeren
+  await page.goto('/#/nutrition');
+  await expect(page.getByText('Apfel', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/Heidelbeeren/).first()).toBeVisible();
+});

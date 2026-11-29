@@ -3,6 +3,7 @@
 import { lagerState, type StationId, type StationState } from './lager';
 import { REGIONS, apBalance, bossOfRegion, nextRegion, regionIndex, replayWorld, type WorldEvent, type WorldState } from './world';
 import { foeFor } from './combat';
+import { fruitByDay } from './fruit';
 import { MAX_RECIPE_USES_PER_DAY, bonusValue, bonusesAt, effectiveStepGoal, type BonusLogEntry, type CookingProgress, type SetBonus } from './armor';
 import type { CardioSession, DiaryEntry, Exercise, GoalVersion, Measurement, Plan, RecoveryLog, Sex, WaterLog, Workout } from './types';
 import type { MealDayHits } from './mealGame';
@@ -21,6 +22,7 @@ export const XP_RULES = {
   protein: { xp: 10, label: 'Proteinziel erreicht (≥ 90 %)' },
   calories: { xp: 10, label: 'Kalorienziel getroffen (± 10 %)' },
   water: { xp: 5, label: 'Trinkziel erreicht' },
+  fruit: { xp: 5, label: 'Obst-Ziel erreicht' },
   weighIn: { xp: 5, label: 'Gewicht gemessen' },
   recovery: { xp: 5, label: 'Regeneration erfasst' },
   workout: { xp: 50, label: 'Krafttraining abgeschlossen' },
@@ -86,6 +88,8 @@ export interface GameInput {
   activePlan?: Plan;
   trainingDaysPerWeek: number;
   waterGoalMl: number;
+  /** Obst-Portionen pro Tag (Standard 1) */
+  fruitGoal?: number;
   homeGym?: string;
   /** Punktlandungen je Tag (aus Mahlzeitzielen) */
   mealHits?: Map<string, MealDayHits>;
@@ -114,6 +118,9 @@ export interface DayFacts {
   proteinHit: boolean;
   caloriesHit: boolean;
   waterHit: boolean;
+  /** Obst-Portionen (Tagebuch + manuell) und Ziel erreicht */
+  fruit: number;
+  fruitHit: boolean;
   weighIn: boolean;
   recovery: boolean;
   workouts: number;
@@ -137,7 +144,7 @@ export interface DayFacts {
   newExercises: number;
 }
 
-export const emptyDayFacts = (date: string): DayFacts => ({ date, logged: false, meals: 0, kcal: 0, protein: 0, proteinHit: false, caloriesHit: false, waterHit: false, weighIn: false, recovery: false, workouts: 0, cardioMin: 0, cardioSessions: 0, volume: 0, mobilitySets: 0, mealHits: 0, perfectDay: false, prs: 0, kcalTarget: null, proteinTarget: null, steps: 0, stepsHit: false, sleepHours: null, earlyWorkout: false, newExercises: 0 });
+export const emptyDayFacts = (date: string): DayFacts => ({ date, logged: false, meals: 0, kcal: 0, protein: 0, proteinHit: false, caloriesHit: false, waterHit: false, fruit: 0, fruitHit: false, weighIn: false, recovery: false, workouts: 0, cardioMin: 0, cardioSessions: 0, volume: 0, mobilitySets: 0, mealHits: 0, perfectDay: false, prs: 0, kcalTarget: null, proteinTarget: null, steps: 0, stepsHit: false, sleepHours: null, earlyWorkout: false, newExercises: 0 });
 
 const MOBILITY_EQUIP = new Set(['five', 'Dr. Wolff', 'DAVID', 'Sensopro', 'Arke']);
 
@@ -181,6 +188,11 @@ export function dayFacts(i: GameInput): Map<string, DayFacts> {
   const waterByDay = new Map<string, number>();
   for (const w of i.water) waterByDay.set(w.date, (waterByDay.get(w.date) ?? 0) + w.ml);
   for (const [d, ml] of waterByDay) if (ml >= i.waterGoalMl) get(d).waterHit = true;
+  for (const [d, v] of fruitByDay(i.entries, i.recovery)) {
+    const f = get(d);
+    f.fruit = v.total;
+    f.fruitHit = v.total >= Math.max(1, i.fruitGoal ?? 1);
+  }
   for (const m of i.measurements) if (m.weightKg != null) get(m.date).weighIn = true;
   for (const r of i.recovery) {
     if (r.sleepHours != null || r.sleepQuality != null || r.energy != null || r.soreness != null) get(r.date).recovery = true;
@@ -456,6 +468,8 @@ export interface GameState {
   xpLast7: { date: string; xp: number }[];
   rank: ReturnType<typeof rankFor>;
   logStreak: StreakInfo;
+  /** Tage in Folge mit Obst-Ziel (Krankentage unterbrechen nicht) */
+  fruitStreak: StreakInfo;
   /** Heute als krank gemeldet */
   sickToday: boolean;
   trainStreak: ReturnType<typeof weekStreak>;
@@ -569,6 +583,7 @@ export function computeGame(i: GameInput): GameState {
     if (f.proteinHit) add('protein', 1, f.date);
     if (f.caloriesHit) add('calories', 1, f.date);
     if (f.waterHit) add('water', 1, f.date);
+    if (f.fruitHit) add('fruit', 1, f.date);
     if (f.weighIn) add('weighIn', 1, f.date);
     if (f.recovery) add('recovery', 1, f.date);
     add('workout', Math.min(2, f.workouts), f.date);
@@ -656,6 +671,7 @@ export function computeGame(i: GameInput): GameState {
 
   const sick = new Set(i.sickDays ?? []);
   const logStreak = dayStreak(new Set([...facts.values()].filter((f) => f.logged).map((f) => f.date)), i.today, sick);
+  const fruitStreak = dayStreak(new Set([...facts.values()].filter((f) => f.fruitHit).map((f) => f.date)), i.today, sick);
   const trainStreak = weekStreak(trainingDates, i.today, i.sickDays);
   const month = i.today.slice(0, 7);
   const challenges = seasonFor(month, facts, i.today);
@@ -664,6 +680,7 @@ export function computeGame(i: GameInput): GameState {
   const totalVolume = factList.reduce((a, f) => a + f.volume, 0);
   const proteinDays = factList.filter((f) => f.proteinHit).length;
   const waterDays = factList.filter((f) => f.waterHit).length;
+  const fruitDays = factList.filter((f) => f.fruitHit).length;
   const mealHitsTotal = factList.reduce((a, f) => a + f.mealHits, 0);
   const perfectDays = factList.filter((f) => f.perfectDay).length;
   const cardioKm = i.cardio.reduce((a, c) => a + (c.distanceKm ?? 0), 0);
@@ -682,6 +699,7 @@ export function computeGame(i: GameInput): GameState {
     { id: 'trainstreak', name: 'Eiserne Legion', description: (t) => `${t} Wochen in Folge trainiert`, tiers: [4, 12, 26], value: trainStreak.best, unit: 'Wochen' },
     { id: 'protein', name: 'Proteinkönig', description: (t) => `An ${t} Tagen Proteinziel erreicht`, tiers: [7, 30, 100], value: proteinDays, unit: 'Tage' },
     { id: 'water', name: 'Aquädukt', description: (t) => `An ${t} Tagen Trinkziel erreicht`, tiers: [7, 30, 100], value: waterDays, unit: 'Tage' },
+    { id: 'fruit', name: 'Garten der Hesperiden', description: (t) => `An ${t} Tagen Obst gegessen`, tiers: [7, 30, 100], value: fruitDays, unit: 'Tage' },
     { id: 'measure', name: 'Vermesser', description: (t) => `${t} Körpermessungen`, tiers: [5, 25, 100], value: i.measurements.length },
     { id: 'cardio', name: 'Marathon von Marathon', description: (t) => `${t} km Ausdauer zurückgelegt`, tiers: [10, 100, 500], value: Math.round(cardioKm), unit: 'km' },
     { id: 'recipes', name: 'Koch des Kaisers', description: (t) => `${t} Rezepte angelegt`, tiers: [1, 5, 20], value: i.recipesCount },
@@ -711,6 +729,7 @@ export function computeGame(i: GameInput): GameState {
     xpLast7,
     rank: rankFor(xp),
     logStreak,
+    fruitStreak,
     sickToday: (i.sickDays ?? []).includes(i.today),
     trainStreak,
     quests: weekQuests(currentWeek),

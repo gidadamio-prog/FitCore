@@ -30,6 +30,19 @@ const ROWS: Row[] = [
   ['milch15', 'Milch 1,5 % Fett', 47, 3.4, 4.8, 1.5, 0, 4.8, [{ label: '1 Glas', grams: 200 }], 'milch fettarm'],
   ['banane', 'Banane', 90, 1.1, 20, 0.2, 2, 17, [pc('Banane', 120)], ''],
   ['apfel', 'Apfel', 54, 0.3, 12, 0.2, 2.3, 10, [pc('Apfel', 150)], ''],
+  // Obst (essbarer Anteil, Durchschnittswerte)
+  ['birne', 'Birne', 57, 0.4, 12.4, 0.1, 3.1, 9.8, [pc('Birne', 170)], 'pear'],
+  ['mandarine', 'Mandarine / Clementine', 47, 0.8, 10, 0.2, 1.7, 9, [pc('Mandarine', 70)], 'clementine satsuma'],
+  ['kiwi', 'Kiwi', 61, 1.1, 10.4, 0.5, 3, 9, [pc('Kiwi', 75)], ''],
+  ['weintrauben', 'Weintrauben', 70, 0.7, 16, 0.2, 0.9, 16, [{ label: '1 Handvoll', grams: 100 }], 'trauben grapes'],
+  ['himbeeren', 'Himbeeren', 52, 1.2, 5.4, 0.7, 6.5, 4.4, [{ label: '1 Handvoll', grams: 80 }], 'beeren raspberries'],
+  ['ananas', 'Ananas', 50, 0.5, 12, 0.1, 1.4, 10, [{ label: 'Scheibe', grams: 80 }], 'pineapple'],
+  ['mango', 'Mango', 60, 0.8, 13, 0.4, 1.6, 14, [{ label: 'halbe Mango', grams: 150 }], ''],
+  ['pfirsich', 'Pfirsich / Nektarine', 42, 1, 8.5, 0.3, 1.6, 8, [pc('Pfirsich', 150)], 'nektarine peach'],
+  ['pflaumen', 'Pflaumen / Zwetschgen', 46, 0.7, 10, 0.3, 1.4, 10, [pc('Pflaume', 35)], 'zwetschgen plums'],
+  ['kirschen', 'Kirschen', 63, 1.1, 14, 0.2, 2.1, 13, [{ label: '1 Handvoll', grams: 100 }], 'cherries'],
+  ['melone', 'Wassermelone', 30, 0.6, 7.6, 0.2, 0.4, 6.2, [{ label: 'Stück', grams: 200 }], 'melone watermelon'],
+  ['grapefruit', 'Grapefruit', 42, 0.8, 9, 0.1, 1.6, 7, [{ label: 'halbe Grapefruit', grams: 150 }], 'pampelmuse'],
   ['brokkoli', 'Brokkoli', 30, 3.3, 2.7, 0.4, 3, 1.7, [], 'broccoli gemüse'],
   ['tomate', 'Tomate', 18, 0.9, 2.6, 0.2, 1.2, 2.6, [pc('Tomate', 100)], 'gemüse'],
   ['mandeln', 'Mandeln', 600, 21, 6, 52, 12, 4.4, [{ label: '1 Handvoll', grams: 30 }], 'nüsse'],
@@ -72,8 +85,8 @@ const ROWS: Row[] = [
   ['passiertetomaten', 'Passierte Tomaten', 30, 1.4, 4.5, 0.2, 1, 4, [pc('Packung', 500)], 'tomatensoße dosentomaten'],
   // Obst
   ['orange', 'Orange', 47, 1, 9, 0.2, 2.4, 9, [pc('Orange', 180)], 'apfelsine obst'],
-  ['erdbeeren', 'Erdbeeren', 32, 0.7, 5.5, 0.4, 2, 5.5, [], 'beeren obst'],
-  ['heidelbeeren', 'Heidelbeeren', 42, 0.6, 7.4, 0.6, 5, 7.4, [], 'blaubeeren beeren obst'],
+  ['erdbeeren', 'Erdbeeren', 32, 0.7, 5.5, 0.4, 2, 5.5, [{ label: '1 Handvoll', grams: 100 }], 'beeren obst strawberries'],
+  ['heidelbeeren', 'Heidelbeeren', 42, 0.6, 7.4, 0.6, 5, 7.4, [{ label: '1 Handvoll', grams: 80 }], 'blaubeeren beeren obst blueberries'],
   ['avocado', 'Avocado', 160, 2, 1.8, 15, 6.7, 0.7, [pc('Avocado (ohne Kern)', 150)], ''],
   // Eiweiß
   ['tofu', 'Tofu natur', 130, 13, 1.5, 8, 1, 0.5, [pc('Packung', 200)], ''],
@@ -101,6 +114,8 @@ export const BASIC_FOODS: FoodItem[] = ROWS.map(([id, name, kcal, protein, carbs
 });
 
 export const BASIC_BY_ID = new Map(BASIC_FOODS.map((f) => [f.id, f]));
+
+export { FRUIT_BASIC_IDS } from '@/domain/fruit';
 
 const ALIASES = new Map(ROWS.map((r) => [`basic:${r[0]}`, (r[1] + ' ' + (r[9] ?? '')).toLowerCase()]));
 

@@ -66,6 +66,7 @@ export interface Baseline {
   proteinDays: number;
   logDays: number;
   waterDays: number;
+  fruitDays: number;
   calDays: number;
   mealHits: number;
   stepDays: number;
@@ -88,6 +89,7 @@ export function baseline(weekStart: string, ctx: QuestCtx): Baseline {
     proteinDays: per((x) => (x.proteinHit ? 1 : 0)),
     logDays: per((x) => (x.logged ? 1 : 0)),
     waterDays: per((x) => (x.waterHit ? 1 : 0)),
+    fruitDays: per((x) => (x.fruitHit ? 1 : 0)),
     calDays: per((x) => (x.caloriesHit ? 1 : 0)),
     mealHits: per((x) => x.mealHits),
     stepDays: per((x) => (x.stepsHit ? 1 : 0)),
@@ -248,6 +250,15 @@ const WEEK_POOL: WeekTpl[] = [
     category: 'ernaehrung',
     make: () => ({ title: 'Ein perfekter Tag', description: 'Alle Mahlzeiten eines Tages als Punktlandung.', target: 1, unit: 'Tag' }),
     progress: (f) => count(f, (x) => x.perfectDay),
+  },
+  {
+    id: 'w-fruit',
+    category: 'ernaehrung',
+    make: (b) => {
+      const t = clamp(Math.round(b.fruitDays) + 1, 3, 7);
+      return { title: `Frucht der Felder: ${t} Tage`, description: 'An so vielen Tagen dein Obst-Ziel erreichen.', target: t, unit: 'Tage' };
+    },
+    progress: (f) => count(f, (x) => x.fruitHit),
   },
   {
     id: 'w-water',

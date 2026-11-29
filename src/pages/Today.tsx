@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Copy, Droplets, Dumbbell, Plus, Scale, Sparkles, ChevronRight, Moon, CloudUpload, Footprints, Info, CalendarDays, Swords, Crown } from 'lucide-react';
 import { Button, Card, cn, CardTitle, Field, NumberInput, Progress, Sheet, Stat, fmt } from '@/components/ui';
 import { HeroCamp, SceneCard, SceneValue, StationTile, sceneUrl } from '@/components/lager/Lager';
+import { FruitStation } from '@/components/lager/FruitStation';
 import { ROMAN } from '@/domain/lager';
 import type { GameState } from '@/domain/gamification';
 import type { StationId, StationState } from '@/domain/lager';
@@ -384,6 +385,8 @@ export function Today() {
               }
             />
           ))}
+
+        {lager && <FruitStation date={date} goal={Math.max(1, settings.fruitGoal ?? 1)} st={lager.obst} open={open === 'obst'} onToggle={(o) => toggle(o ? 'obst' : null)} streak={game?.fruitStreak} />}
 
         {lager &&
           (open === 'heiler' ? (

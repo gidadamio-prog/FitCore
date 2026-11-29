@@ -24,6 +24,9 @@ test('Gamification: EP aus echten Daten, Abzeichen- und PR-Feier, Ruhmeshalle, A
   await freeWorkout(page, '60', '10');
   await expect(page.getByTestId('celebration-title')).toHaveText('Veteran · Bronze'); // erstes Workout
   await dismissCelebrations(page);
+  // Meisterschafts-Feiern können unter Last verspätet folgen
+  await page.waitForTimeout(1500);
+  await dismissCelebrations(page);
 
   await freeWorkout(page, '65', '10');
   await expect(page.getByTestId('celebration-title')).toHaveText('Bankdrücken (Langhantel)');

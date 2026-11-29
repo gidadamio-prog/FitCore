@@ -46,6 +46,7 @@ export function useGame(): GameState | undefined {
       activePlan: data.plan,
       trainingDaysPerWeek: data.profile?.trainingDaysPerWeek ?? 3,
       waterGoalMl: settings.waterGoalMl,
+      fruitGoal: settings.fruitGoal,
       homeGym: settings.homeGym || undefined,
       mealHits,
       heroClass: settings.hero?.classId,
@@ -57,7 +58,7 @@ export function useGame(): GameState | undefined {
       questBoardStart: QUEST_BOARD_START,
       sickDays: settings.sickDays,
     });
-  }, [data, day, settings.waterGoalMl, settings.homeGym, settings.mealSplit, settings.hero?.classId, settings.stepGoal, settings.questPicks, settings.setBonusLog, settings.worldLog, settings.sickDays, mealIds]);
+  }, [data, day, settings.waterGoalMl, settings.fruitGoal, settings.homeGym, settings.mealSplit, settings.hero?.classId, settings.stepGoal, settings.questPicks, settings.setBonusLog, settings.worldLog, settings.sickDays, mealIds]);
 }
 
 /** Grundkörper des Helden aus Messungen und Profil (null, solange kein Gewicht erfasst ist). */

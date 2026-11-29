@@ -335,6 +335,8 @@ export interface RecoveryLog {
   sleepQuality?: number; // 1–5
   /** Schritte des Tages (manuell eingetragen) */
   steps?: number;
+  /** Obst-Portionen, die nicht im Tagebuch stehen (manuell gezählt) */
+  fruit?: number;
   soreness?: number; // 1–5
   energy?: number; // 1–5
 }
