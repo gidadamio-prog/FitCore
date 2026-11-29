@@ -238,7 +238,11 @@ function TreeView({ all, saved, draft, level, sel, onSelect }: { all: string[]; 
         className="relative h-[58vh] max-h-[560px] min-h-[340px] touch-none select-none overflow-hidden rounded-t-2xl bg-[radial-gradient(circle_at_center,#2a2238_0%,#15121c_70%)]"
         data-testid="talent-tree"
         onPointerDown={(e) => {
-          (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+          try {
+            (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+          } catch {
+            // ohne Capture geht es auch
+          }
           ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
           moved.current = 0;
           if (ptrs.current.size === 2) {
@@ -256,8 +260,10 @@ function TreeView({ all, saved, draft, level, sel, onSelect }: { all: string[]; 
           if (ptrs.current.size === 2 && pinch.current) {
             const [a, b] = [...ptrs.current.values()];
             const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
-            setView((v) => ({ ...v, w: clampW((pinch.current!.w * pinch.current!.d) / Math.max(1, d)) }));
-          } else if (ptrs.current.size === 1) {
+            // Werte jetzt lesen: der Updater läuft später, dann kann der Pinch schon vorbei sein
+            const w = clampW((pinch.current.w * pinch.current.d) / Math.max(1, d));
+            setView((v) => ({ ...v, w }));
+          } else if (ptrs.current.size === 1 && !pinch.current) {
             const s = scale();
             setView((v) => ({ ...v, x: clampXY(v.x - dx * s), y: clampXY(v.y - dy * s) }));
           }
@@ -266,7 +272,10 @@ function TreeView({ all, saved, draft, level, sel, onSelect }: { all: string[]; 
           ptrs.current.delete(e.pointerId);
           if (ptrs.current.size < 2) pinch.current = null;
         }}
-        onPointerCancel={(e) => ptrs.current.delete(e.pointerId)}
+        onPointerCancel={(e) => {
+          ptrs.current.delete(e.pointerId);
+          if (ptrs.current.size < 2) pinch.current = null;
+        }}
       >
         <svg viewBox={`${view.x - view.w / 2} ${view.y - h / 2} ${view.w} ${h}`} className="h-full w-full" role="img" aria-label="Talentbaum">
           {TALENT_CLASSES.map((c) => {

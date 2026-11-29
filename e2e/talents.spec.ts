@@ -50,6 +50,20 @@ test('AK-129 Talentbaum: Knoten planen und lernen, Punkte je Stufe, Neu verteile
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'test-results/talente.png', fullPage: false });
 
+  // Zwei-Finger-Zoom: Finger in schneller Folge heben darf nicht abstürzen (Fehler aus 1.37.0)
+  await tree.evaluate((el) => {
+    const ev = (type: string, id: number, x: number, y: number) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch' }));
+    ev('pointerdown', 1, 100, 200);
+    ev('pointerdown', 2, 200, 200);
+    ev('pointermove', 2, 150, 200);
+    ev('pointermove', 2, 130, 200);
+    ev('pointerup', 1, 100, 200);
+    ev('pointerup', 2, 130, 200);
+  });
+  await page.waitForTimeout(300);
+  await expect(tree).toBeVisible();
+  await expect(head.getByTestId('talent-points')).toHaveText('0');
+
   // neu verteilen: das erste Mal kostenlos
   await page.getByTestId('talent-reset').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Neu verteilen' }).click();
