@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { BookOpen, Copy, Minus, Plus, Trash2, Search } from "lucide-react";
+import { Barcode, BookOpen, Copy, Minus, Plus, Trash2, Search, X } from "lucide-react";
 import {
   Button,
   Card,
@@ -22,7 +22,9 @@ import {
   saveRecipe,
   upsertFood,
 } from "@/data/nutritionRepo";
-import { NutrientTable, SearchResults } from "./AddFood";
+import { CustomFoodForm, NutrientTable, SearchResults } from "./AddFood";
+import { BarcodeScanner } from "@/components/BarcodeScanner";
+import { lookupBarcode, ProviderError } from "@/data/foodProviders";
 import { db } from "@/data/db";
 import { BASIC_BY_ID } from "@/data/basicFoods";
 import { useMeals, useRecipes } from "@/hooks/data";
@@ -481,6 +483,9 @@ function RecipeEditor({
 }) {
   const [r, setR] = useState<Partial<Recipe>>(structuredClone(initial));
   const [q, setQ] = useState("");
+  // Barcode für Zutaten: Scanner offen bzw. unbekannter Code → selbst anlegen
+  const [scan, setScan] = useState(false);
+  const [unknownCode, setUnknownCode] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const recentAll =
@@ -513,6 +518,23 @@ function RecipeEditor({
     setQ("");
     toast(`${saved.name} hinzugefügt`, "success");
     searchRef.current?.focus();
+  };
+  const onIngredientBarcode = async (code: string) => {
+    setScan(false);
+    try {
+      const res = await lookupBarcode(code);
+      if (res.food) return void (await addIng(res.food));
+      setUnknownCode(code);
+    } catch (e) {
+      toast(
+        firstError(e) +
+          (e instanceof ProviderError && e.kind === "network"
+            ? " Du kannst das Produkt selbst anlegen."
+            : ""),
+        "error",
+      );
+      setUnknownCode(code);
+    }
   };
   const setIng = (idx: number, next: RecipeIngredient) =>
     setR((s) => ({
@@ -676,17 +698,64 @@ function RecipeEditor({
         </div>
 
         <div className="space-y-2">
-          <div className="relative">
-            <Search className="absolute left-3 top-3 h-5 w-5 text-muted" />
-            <Input
-              ref={searchRef}
-              aria-label="Zutat suchen"
-              className="pl-10"
-              placeholder="Zutat suchen, z. B. Mehl, Ei, Milch …"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-3 h-5 w-5 text-muted" />
+              <Input
+                ref={searchRef}
+                aria-label="Zutat suchen"
+                className="pl-10"
+                placeholder="Zutat suchen, z. B. Mehl, Ei, Milch …"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </div>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Zutat per Barcode scannen"
+              aria-pressed={scan}
+              onClick={() => {
+                setUnknownCode(null);
+                setScan((v) => !v);
+              }}
+              data-testid="ingredient-scan"
+            >
+              {scan ? <X className="h-5 w-5" /> : <Barcode className="h-5 w-5" />}
+            </Button>
           </div>
+          {scan && (
+            <div
+              className="rounded-xl border p-2"
+              data-testid="ingredient-scanner"
+            >
+              <BarcodeScanner onCode={(c) => void onIngredientBarcode(c)} />
+            </div>
+          )}
+          {unknownCode && (
+            <div
+              className="space-y-2 rounded-xl border p-3"
+              data-testid="ingredient-unknown"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold">Neue Zutat anlegen</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setUnknownCode(null)}
+                >
+                  Abbrechen
+                </Button>
+              </div>
+              <CustomFoodForm
+                barcode={unknownCode}
+                onSaved={(f) => {
+                  setUnknownCode(null);
+                  void addIng(f);
+                }}
+              />
+            </div>
+          )}
           {q.trim() ? (
             <div
               className="rounded-xl border p-2"

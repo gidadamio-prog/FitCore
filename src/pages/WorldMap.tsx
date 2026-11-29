@@ -37,6 +37,7 @@ import {
 } from '@/domain/world';
 import { fight, openChest, siege, travel } from '@/data/worldRepo';
 import { CampaignTab } from './game/CampaignTab';
+import { useMusicScene } from '@/stores/music';
 
 const SCALE = 0.7;
 const W = MAP_W;
@@ -58,6 +59,11 @@ export function WorldMap() {
   const level = game?.level.level ?? 1;
   const stats = useMemo(() => (game && settings.hero ? heroStatsFor(game, settings.hero, settings.purchases, settings.armorLoot, settings.forgeLog) : null), [game, settings.hero, settings.purchases, settings.armorLoot, settings.forgeLog]);
   const pos = w ? nodeById(w.pos)! : WORLD.nodes[0]!;
+  // Musik folgt der Region, in der der Held steht (Wege ohne Region behalten die letzte)
+  const setMapRegion = useMusicScene((m) => m.setMapRegion);
+  useEffect(() => {
+    if (pos.region) setMapRegion(pos.region);
+  }, [pos.region, setMapRegion]);
   const [regions, setRegions] = useState(false);
 
   // Auf den Helden scrollen

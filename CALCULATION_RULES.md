@@ -277,3 +277,17 @@ Angerechnete Trainings-kcal (siehe Anrechnungsquote) erhöhen auch die Makroziel
 ## Ton-Menü (1.33.1)
 - Lautsprecher oben rechts (am Desktop in der Seitenleiste „Ton“) öffnet das Ton-Menü: „Alles stumm schalten“, Regler Gesamt (Standard 60 %), Musik (70 %), Effekte (80 %), Musik-Modus Aus/Im Spiel/Überall, Effekte an/aus, Probehören. Dasselbe Bedienfeld steht in Einstellungen → App → Ton.
 - Pegel: Musik-Bus = Musik-Regler × 0,8; Effekt-Bus = Effekt-Regler × 1,25; beide hinter dem Gesamtregler und dem Begrenzer. Das Symbol zeigt durchgestrichen, wenn stumm oder alles aus ist.
+
+## Musik je Bereich, Region und Boss (1.34.0)
+- **Baukasten:** Jedes Stück = Grundton, Modus (dorisch, phrygisch, Hijaz, Doppelharmonisch …), Takt (6/8, 4/4, 3/4), Tempo, Akkordfolge, Melodie-Instrument (Flöte, Schalmei, Duduk, Glocke), Fläche (Bordun/Hörner) und Trommelstil (leise, Handtrommeln, Galopp, Marsch). Die Melodie wird jeden zweiten Durchlauf neu erfunden.
+- **Held:** eigenes ruhiges Stück (F-Dur, 3/4, Harfe, Hörner, Glocke, keine Trommeln).
+- **Weltkarte:** Stück der Region, in der der Held steht; beim Regionswechsel wird übergeblendet (Wege ohne Region behalten die letzte). Charakter nach Gelände, z. B. Dunkelwald (e-Moll, Harfe, ohne Trommeln), Sobeks Delta (Hijaz, Schalmei, Handtrommeln), Hunnensteppe (Galopp), Kaiserstadt (lydisch, Hörner, Marsch).
+- **Kampf:** normale Gegner und Elite in der Tonart der Region; **jeder der 12 Bosse** hat ein eigenes Stück (Tonart, Tempo 100–160 bpm, Trommelmuster, Ostinato, Blech, Schalmei-Ruf, Chor-Fläche beim Endgegner).
+- **Lautheit** je Stück angeglichen (Ziel-RMS 0,03 Erkundung, 0,055 Kampf), kein Stück übersteuert (offline gemessen).
+
+## Online-Suche robuster (1.34.0)
+- Suche zuerst über **Search-a-licious** (`search.openfoodfacts.org`, empfohlener Nachfolger). Antwortet sie nicht oder ohne Treffer, folgt die alte Suche `/cgi/search.pl`; bei Überlastung (503/keine Verbindung) ein zweiter Versuch nach 1,5 s. Erst danach erscheint ein Hinweis – mit „Erneut versuchen“.
+- Hintergrund: Die alte Suche ist laut Open Food Facts nicht mehr empfohlen und liefert unter Last 503 ohne Freigabe-Header – der Browser meldet das als „keine Verbindung“.
+
+## Rezept: Zutat per Barcode (1.34.0)
+- Neben „Zutat suchen“ ein Barcode-Button: Kamera oder manuelle Eingabe. Bekanntes Produkt → sofort Zutat; unbekannt → eigenes Lebensmittel mit diesem Barcode anlegen, danach als Zutat übernommen.

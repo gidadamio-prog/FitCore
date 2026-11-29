@@ -458,3 +458,33 @@ test('AK-121 Küchen-Rüstung: erstes eigenes Rezept → Küchenjunge, Verwendun
   await expect(page.getByTestId('item-sheet')).toContainText('Küche · Set Koch');
   await expect(page.getByTestId('item-sheet')).toContainText('5 eigene Rezepte anlegen (1/5) · 10× eigenes Rezept essen (1/10, max. 4 pro Tag)');
 });
+
+test('AK-125 Rezept: Zutat per Barcode (gefunden und unbekannt → selbst anlegen)', async ({ page }) => {
+  await mockOff(page);
+  await onboard(page);
+  await nav(page, 'Ernährung');
+  await page.getByRole('tab', { name: 'Rezepte' }).click();
+  await page.getByRole('button', { name: 'Neues Rezept' }).click();
+  const dlg = page.getByRole('dialog');
+  await dlg.getByLabel('Name', { exact: true }).fill('Nuss-Toast');
+  // bekannter Barcode → Zutat direkt übernommen
+  await dlg.getByTestId('ingredient-scan').click();
+  await dlg.getByTestId('ingredient-scanner').getByLabel('Barcode manuell eingeben').fill('3017624010701');
+  await dlg.getByTestId('ingredient-scanner').getByRole('button', { name: 'Suchen' }).click();
+  await expect(dlg.getByTestId('ingredient-scanner')).toHaveCount(0);
+  await expect(dlg).toContainText('Nutella');
+  // unbekannter Barcode → selbst anlegen, dann als Zutat übernommen
+  await dlg.getByTestId('ingredient-scan').click();
+  await dlg.getByTestId('ingredient-scanner').getByLabel('Barcode manuell eingeben').fill('4000000000017');
+  await dlg.getByTestId('ingredient-scanner').getByRole('button', { name: 'Suchen' }).click();
+  const form = dlg.getByTestId('ingredient-unknown');
+  await expect(form).toContainText('4000000000017');
+  await form.getByLabel('Name', { exact: true }).fill('Toastbrot Hausmarke');
+  await form.getByLabel('Kalorien (kcal)').fill('260');
+  await form.getByLabel('Protein (g)').fill('8');
+  await form.getByLabel('Kohlenhydrate (g)').fill('48');
+  await form.getByLabel('Fett (g)').fill('3.5');
+  await form.getByRole('button', { name: /Speichern|Anlegen/ }).first().click();
+  await expect(dlg.getByTestId('ingredient-unknown')).toHaveCount(0);
+  await expect(dlg).toContainText('Toastbrot Hausmarke');
+});

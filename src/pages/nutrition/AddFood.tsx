@@ -287,7 +287,7 @@ export function SearchResults({ q, onPick }: { q: string; onPick: (f: FoodItem) 
       {online && dq.length >= 3 && (
         <section>
           <h3 className="mt-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted">Online {(off.isFetching || usda.isFetching) && <span className="normal-case text-muted">lädt …</span>}</h3>
-          {off.error && <ErrorNote e={off.error} label="Open Food Facts" />}
+          {off.error && <ErrorNote e={off.error} label="Open Food Facts" onRetry={() => void off.refetch()} />}
           {usda.error && <ErrorNote e={usda.error} label="USDA" />}
           <ul className="divide-y" data-testid="online-results">
             {remote.map((f) => (
@@ -302,11 +302,19 @@ export function SearchResults({ q, onPick }: { q: string; onPick: (f: FoodItem) 
   );
 }
 
-function ErrorNote({ e, label }: { e: unknown; label: string }) {
+function ErrorNote({ e, label, onRetry }: { e: unknown; label: string; onRetry?: () => void }) {
   return (
-    <p role="alert" className="flex items-center gap-1 rounded-lg bg-warn/10 p-2 text-xs text-warn">
-      <AlertTriangle className="h-3.5 w-3.5" /> {label}: {firstError(e)}
-    </p>
+    <div role="alert" className="flex items-center gap-2 rounded-lg bg-warn/10 p-2 text-xs text-warn">
+      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+      <span className="flex-1">
+        {label}: {firstError(e)}
+      </span>
+      {onRetry && (
+        <Button size="sm" variant="secondary" onClick={onRetry} data-testid="online-retry">
+          Erneut versuchen
+        </Button>
+      )}
+    </div>
   );
 }
 

@@ -46,7 +46,7 @@ export async function fetchJson(url: string, signal?: AbortSignal, timeoutMs = T
     } catch (e) {
       if (signal?.aborted) throw e;
       if (ctrl.signal.aborted) throw new ProviderError('Zeitüberschreitung bei der Anfrage. Bitte später erneut versuchen.', 'timeout');
-      throw new ProviderError('Keine Verbindung zur Lebensmitteldatenbank. Lokale Lebensmittel sind weiterhin verfügbar.', 'network');
+      throw new ProviderError('Lebensmitteldatenbank gerade nicht erreichbar (oft überlastet). Lokale Lebensmittel sind weiterhin verfügbar.', 'network');
     }
     if (res.status === 429 || res.status === 503) throw new ProviderError('Der Anbieter begrenzt gerade Anfragen. Bitte kurz warten.', 'rate_limit');
     if (res.status === 404) return null;
@@ -101,6 +101,8 @@ export class RateLimiter {
 // ---------- Open Food Facts ----------
 
 const OFF_BASE = 'https://world.openfoodfacts.org';
+/** Neue Volltextsuche von Open Food Facts (Search-a-licious) – die alte /cgi/search.pl ist oft überlastet (HTTP 503). */
+const OFF_SEARCH = 'https://search.openfoodfacts.org/search';
 const OFF_FIELDS = 'code,product_name,product_name_de,generic_name,brands,nutriments,serving_size,serving_quantity,quantity,product_quantity_unit,image_front_small_url,image_url,nutrition_data_per,countries_tags';
 const APP_PARAMS = `app_name=FitCore&app_version=1.0`;
 const offSearchLimiter = new RateLimiter(8, 60000); // OFF: max. 10 Suchanfragen/min
@@ -196,6 +198,87 @@ export function sortGermanFirst(products: OffProduct[]): OffProduct[] {
 /** Link zum Ergänzen eines Produkts bei Open Food Facts (Community-Datenbank). */
 export const offEditUrl = (code: string) => `${OFF_BASE}/cgi/product.pl?type=edit&code=${encodeURIComponent(code)}`;
 
+/** Treffer der neuen Suche in das Produktformat übersetzen (Namen können je Sprache, Marken/Länder als Listen kommen). */
+export function fromSearchHit(h: Record<string, unknown>): OffProduct {
+  const text = (v: unknown): string | undefined => {
+    if (typeof v === 'string') return v;
+    if (Array.isArray(v)) return v.filter((x) => typeof x === 'string').join(', ') || undefined;
+    if (v && typeof v === 'object') {
+      const o = v as Record<string, unknown>;
+      const pick = o.de ?? o.main ?? o.en ?? Object.values(o).find((x) => typeof x === 'string');
+      return typeof pick === 'string' ? pick : undefined;
+    }
+    return undefined;
+  };
+  const brand = (v: unknown) => {
+    const t = Array.isArray(v) ? (v[0] as unknown) : v;
+    if (typeof t !== 'string') return undefined;
+    // Taxonomie-Schlüssel („xx:ferrero“, „ferrero“) lesbar machen
+    const raw = t.replace(/^[a-z]{2}:/, '');
+    return raw.includes('-') || raw === raw.toLowerCase() ? raw.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : raw;
+  };
+  const tags = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : undefined);
+  return {
+    code: typeof h.code === 'string' ? h.code : undefined,
+    product_name: text(h.product_name_de) ?? text(h.product_name),
+    generic_name: text(h.generic_name),
+    brands: typeof h.brands === 'string' ? h.brands : brand(h.brands ?? h.brands_tags),
+    nutriments: (h.nutriments as OffNutriments | undefined) ?? undefined,
+    serving_size: text(h.serving_size),
+    serving_quantity: h.serving_quantity as number | undefined,
+    quantity: text(h.quantity),
+    product_quantity_unit: text(h.product_quantity_unit),
+    image_front_small_url: text(h.image_front_small_url),
+    countries_tags: tags(h.countries_tags) ?? tags(h.countries),
+  };
+}
+
+const SEARCH_FIELDS = 'code,product_name,product_name_de,generic_name,brands,brands_tags,nutriments,serving_size,serving_quantity,quantity,product_quantity_unit,countries_tags,countries';
+
+async function searchNew(q: string, signal?: AbortSignal): Promise<OffProduct[]> {
+  const url = `${OFF_SEARCH}?q=${encodeURIComponent(q)}&langs=de,en&page_size=24&fields=${SEARCH_FIELDS}`;
+  const json = (await fetchJson(url, signal, 7000)) as { hits?: Record<string, unknown>[] } | null;
+  if (!json || !Array.isArray(json.hits)) throw new ProviderError('Antwort des Anbieters konnte nicht gelesen werden.', 'parse');
+  return json.hits.map(fromSearchHit);
+}
+
+async function searchLegacy(q: string, signal?: AbortSignal): Promise<OffProduct[]> {
+  if (!offSearchLimiter.tryAcquire()) throw new ProviderError('Suchlimit von Open Food Facts erreicht (10/min). Bitte kurz warten.', 'rate_limit');
+  const url = `${OFF_BASE}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=24&fields=${OFF_FIELDS}&lc=de&${APP_PARAMS}`;
+  const json = (await fetchJson(url, signal)) as { products?: OffProduct[] } | null;
+  return json?.products ?? [];
+}
+
+const transient = (e: unknown) => e instanceof ProviderError && (e.kind === 'network' || e.kind === 'timeout' || e.kind === 'rate_limit' || e.kind === 'http' || e.kind === 'parse');
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((res, rej) => {
+    const t = setTimeout(res, ms);
+    signal?.addEventListener('abort', () => {
+      clearTimeout(t);
+      rej(signal.reason);
+    });
+  });
+
+/**
+ * Suche: zuerst die neue Volltextsuche; antwortet sie nicht, die alte Suche (mit einem zweiten Versuch nach kurzer Pause).
+ * Erst wenn alles scheitert, wird ein Fehler gezeigt.
+ */
+export async function offSearch(q: string, signal?: AbortSignal): Promise<OffProduct[]> {
+  try {
+    const hits = await searchNew(q, signal);
+    if (hits.length) return hits;
+  } catch (e) {
+    if (signal?.aborted || !transient(e)) throw e;
+  }
+  try {
+    return await searchLegacy(q, signal);
+  } catch (e) {
+    if (signal?.aborted || !(e instanceof ProviderError) || (e.kind !== 'network' && e.kind !== 'rate_limit' && e.kind !== 'timeout') || e.message.startsWith('Suchlimit')) throw e;
+    await sleep(1500, signal);
+    return searchLegacy(q, signal);
+  }
+}
+
 export const openFoodFacts: FoodProvider = {
   id: 'off',
   label: 'Open Food Facts',
@@ -206,10 +289,7 @@ export const openFoodFacts: FoodProvider = {
     if (q.length < 3) return [];
     const key = 'off:search:' + q.toLowerCase();
     const { data } = await cached(key, 'off', SEARCH_TTL, async () => {
-      if (!offSearchLimiter.tryAcquire()) throw new ProviderError('Suchlimit von Open Food Facts erreicht (10/min). Bitte kurz warten.', 'rate_limit');
-      const url = `${OFF_BASE}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=24&fields=${OFF_FIELDS}&lc=de&${APP_PARAMS}`;
-      const json = (await fetchJson(url, signal)) as { products?: OffProduct[] } | null;
-      return sortGermanFirst(json?.products ?? [])
+      return sortGermanFirst(await offSearch(q, signal))
         .map(normalizeOff)
         .filter((x): x is FoodItem => x != null);
     });
