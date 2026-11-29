@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Copy, Droplets, Dumbbell, Plus, Scale, Sparkles, ChevronRight, Moon, CloudUpload, Footprints, Info, CalendarDays, Swords, Crown } from 'lucide-react';
-import { Button, Card, CardTitle, Field, NumberInput, Progress, Sheet, Stat, fmt } from '@/components/ui';
+import { Button, Card, cn, CardTitle, Field, NumberInput, Progress, Sheet, Stat, fmt } from '@/components/ui';
 import { HeroCamp, SceneCard, SceneValue, StationTile, sceneUrl } from '@/components/lager/Lager';
 import { ROMAN } from '@/domain/lager';
 import type { GameState } from '@/domain/gamification';
@@ -550,9 +550,14 @@ function RecoveryFields({ date }: { date: string }) {
 function StepsCard({ date, goal, bonus = 0, st, open, onToggle }: { date: string; goal: number; bonus?: number; st: StationState; open: boolean; onToggle: (open: boolean) => void }) {
   const week = useLiveQuery(() => db.recovery.where('date').between(addDays(date, -6), date, true, true).toArray(), [date]);
   const steps = week?.find((r) => r.date === date)?.steps;
-  const save = async (v: number | undefined) => {
+  // Gewählter Tag zum Eintragen/Nachtragen (letzte 7 Tage, Standard: heute)
+  const [sel, setSel] = useState(date);
+  const selSteps = week?.find((r) => r.date === sel)?.steps;
+  const isToday = sel === date;
+  const selLabel = new Date(sel + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  const save = async (v: number | undefined, day = date) => {
     if (v != null && !(v >= 0 && v <= 150000)) return;
-    const cur = (await db.recovery.get(date)) ?? { id: date, date };
+    const cur = (await db.recovery.get(day)) ?? { id: day, date: day };
     await db.recovery.put({ ...cur, steps: v });
   };
   const days = Array.from({ length: 7 }, (_, k) => addDays(date, k - 6));
@@ -581,28 +586,39 @@ function StepsCard({ date, goal, bonus = 0, st, open, onToggle }: { date: string
       overlay={<SceneValue value={fmt(steps ?? 0)} unit="Schritte" sub={<span data-testid="steps-goal">Ziel {fmt(goal)}{bonus > 0 && <span className="text-gold"> (Set-Bonus −{fmt(bonus)})</span>}</span>} />}
     >
       <div className="flex items-end gap-3">
-        <Field label="Schritte heute" className="flex-1">
-          {(id) => <NumberInput id={id} inputMode="numeric" value={steps} placeholder="z. B. 8500" onValue={(v) => void save(v)} />}
+        <Field label={isToday ? 'Schritte heute' : `Schritte am ${selLabel}`} className="flex-1">
+          {(id) => <NumberInput key={sel} id={id} inputMode="numeric" value={selSteps} placeholder="z. B. 8500" onValue={(v) => void save(v, sel)} data-testid="steps-input" />}
         </Field>
-        <Button variant="secondary" onClick={() => void save((steps ?? 0) + 1000)} aria-label="1.000 Schritte hinzufügen">
+        <Button variant="secondary" onClick={() => void save((selSteps ?? 0) + 1000, sel)} aria-label="1.000 Schritte hinzufügen">
           +1.000
         </Button>
       </div>
-      <Progress className="mt-3" value={steps ?? 0} max={goal} label="Schrittziel" />
+      <Progress className="mt-3" value={selSteps ?? 0} max={goal} label="Schrittziel" />
       <div className="mt-1 text-xs text-muted" data-testid="steps-status">
-        {steps ? (steps >= goal ? `✓ Ziel erreicht – ${fmt(steps)} Schritte` : `Noch ${fmt(goal - steps)} bis zum Ziel`) : 'Noch nichts eingetragen'}
+        {!isToday && <span className="font-medium text-fg">{selLabel}: </span>}
+        {selSteps ? (selSteps >= goal ? `✓ Ziel erreicht – ${fmt(selSteps)} Schritte` : `Noch ${fmt(goal - selSteps)} bis zum Ziel`) : 'Noch nichts eingetragen'}
       </div>
-      <div className="mt-3 flex h-12 items-end gap-1" aria-label="Schritte der letzten 7 Tage">
+      <div className="mt-3 flex h-14 items-end gap-1" role="group" aria-label="Schritte der letzten 7 Tage – Tag antippen zum Nachtragen">
         {days.map((d) => {
           const v = week?.find((r) => r.date === d)?.steps ?? 0;
+          const label = new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit' });
           return (
-            <div key={d} className="flex flex-1 flex-col items-center gap-0.5" title={`${d}: ${fmt(v)} Schritte`}>
+            <button
+              key={d}
+              type="button"
+              onClick={() => setSel(d)}
+              aria-pressed={d === sel}
+              aria-label={`${label}: ${fmt(v)} Schritte`}
+              data-testid={`steps-day-${d}`}
+              className={cn('flex h-full flex-1 flex-col items-center justify-end gap-0.5 rounded-md pb-0.5', d === sel && 'bg-fg/10 ring-1 ring-accent')}
+            >
               <div className={v >= goal ? 'w-full rounded-t bg-accent' : 'w-full rounded-t bg-fg/20'} style={{ height: `${Math.max(2, (v / max) * 36)}px` }} />
-              <span className="text-[9px] text-muted">{new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'narrow' })}</span>
-            </div>
+              <span className={cn('text-[9px]', d === sel ? 'font-bold text-fg' : 'text-muted')}>{new Date(d + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'narrow' })}</span>
+            </button>
           );
         })}
       </div>
+      <p className="mt-1 text-[11px] text-muted">Vergessen? Tag antippen und nachtragen.</p>
     </SceneCard>
   );
 }

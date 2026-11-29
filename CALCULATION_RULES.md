@@ -255,3 +255,7 @@ Angerechnete Trainings-kcal (siehe Anrechnungsquote) erhöhen auch die Makroziel
 ## Figur auf dem Heldenblatt (1.31.1)
 - Die Figur füllt die Mitte zwischen den Ausrüstungsplätzen (max. 260 px breit, vorher fest 128 px).
 - Küchen-Kopfbedeckungen sitzen bis zur Stirn wie die übrigen Hüte (`--kopf-tiefer` in `scripts/armor/process_extra.py`).
+
+## Schritte nachtragen (1.31.2)
+- In der aufgeklappten Station „Wanderpfad“ ist die 7-Tage-Leiste antippbar: Tag wählen, Schritte eintragen oder +1.000. Standard ist heute; die Kachel zeigt immer heute.
+- Nachgetragene Tage zählen wie sonst auch (Schrittziel, Aufträge, Serien), weil alles aus den gespeicherten Tagen berechnet wird. Das Schrittziel vergangener Tage ist das Grundziel ohne Set-Bonus.

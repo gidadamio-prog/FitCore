@@ -15,6 +15,22 @@ test('Schritte eintragen, Aufträge der Woche wählen (3 aus 5)', async ({ page 
   await steps.getByRole('button', { name: '1.000 Schritte hinzufügen' }).click();
   await expect(steps.getByTestId('steps-status')).toContainText('Ziel erreicht – 8.500 Schritte');
 
+  // Gestern vergessen: Tag in der 7-Tage-Leiste antippen und nachtragen
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  const yesterday = y.toLocaleDateString('sv-SE');
+  await steps.getByTestId(`steps-day-${yesterday}`).click();
+  await expect(steps.getByTestId(`steps-day-${yesterday}`)).toHaveAttribute('aria-pressed', 'true');
+  const input = steps.getByTestId('steps-input');
+  await expect(input).toHaveValue('');
+  await input.fill('12000');
+  await input.blur();
+  await expect(steps.getByTestId('steps-status')).toContainText('Ziel erreicht – 12.000 Schritte');
+  await expect(steps.getByTestId(`steps-day-${yesterday}`)).toHaveAttribute('aria-label', /12\.000 Schritte/);
+  // Heute bleibt unverändert
+  await steps.getByTestId(`steps-day-${new Date().toLocaleDateString('sv-SE')}`).click();
+  await expect(steps.getByLabel('Schritte heute')).toHaveValue('8500');
+
   // Quest-Brett in der Ruhmeshalle
   await page.goto('/#/erfolge?tab=feldzug');
   const offers = page.getByTestId('quest-offers');
