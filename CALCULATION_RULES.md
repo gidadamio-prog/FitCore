@@ -291,3 +291,11 @@ Angerechnete Trainings-kcal (siehe Anrechnungsquote) erhöhen auch die Makroziel
 
 ## Rezept: Zutat per Barcode (1.34.0)
 - Neben „Zutat suchen“ ein Barcode-Button: Kamera oder manuelle Eingabe. Bekanntes Produkt → sofort Zutat; unbekannt → eigenes Lebensmittel mit diesem Barcode anlegen, danach als Zutat übernommen.
+
+## Obst am Tag (1.35.0)
+- **Tagesziel** Obst-Portionen (Standard 1, einstellbar 1–5 in der Station „Obstkorb“).
+- **Automatisch aus dem Tagebuch:** Grund-Lebensmittel Obst (Apfel, Banane, Birne, Orange, Mandarine, Kiwi, Trauben, Beeren, Ananas, Mango, Pfirsich, Pflaumen, Kirschen, Melone, Grapefruit) und Einträge mit Obst im Namen. Nicht als Obst zählen Saft, Schorle, Tee, Joghurt, Eis, Kuchen, Marmelade, Mus, Müsli u. Ä. – geprüft am Wortende („Erdbeereis“ nein, „Preiselbeeren“ ja).
+- **Portionen:** ab 50 g eine Portion, darüber je ~120 g (gerundet). Rezepte zählen über ihren Namen (z. B. „Obstsalat“); sonst „Anderes Obst gegessen“.
+- **Manuell:** „Anderes Obst gegessen“ zählt Portionen ohne Tagebuch-Eintrag (gespeichert im Tagesdatensatz `recovery.fruit`).
+- **Spiel:** +5 EP je Tag mit erreichtem Ziel; Obst-Serie (Krankentage unterbrechen nicht); Abzeichen „Garten der Hesperiden“ (7/30/100 Tage); Wochenauftrag „Frucht der Felder“ (3–7 Tage, nach bisherigem Schnitt); Station „Obstkorb“ (Ausbau nach Obsttagen: 0/7/30/90).
+- **Schnell buchen:** Apfel, Banane, Mandarine, Beeren als ein Stück bzw. eine Handvoll (vor 10 Uhr Frühstück, sonst Snack).

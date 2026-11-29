@@ -146,3 +146,25 @@ describe('Feldzüge, Saison, Abzeichen', () => {
     expect(Object.values(XP_RULES).some((r) => /abnehm|defizit|weniger/i.test(r.label))).toBe(false);
   });
 });
+
+describe('Obst am Tag', () => {
+  const fruit = (date: string, name: string, grams: number, foodId?: string): DiaryEntry => ({ ...entry(date, 'snack', 80, 0), id: date + name, name, grams, foodId });
+  it('Obst aus Tagebuch oder manuell erfüllt das Tagesziel: 5 EP je Tag, Serie, Abzeichen-Fortschritt', () => {
+    const g = computeGame(
+      base({
+        entries: [fruit('2026-01-12', 'Apfel', 150, 'basic:apfel'), fruit('2026-01-13', 'Apfelsaft', 250), fruit('2026-01-14', 'Heidelbeeren', 80)],
+        recovery: [{ id: '2026-01-13', date: '2026-01-13', fruit: 1 }],
+      }),
+    );
+    expect(g.breakdown.fruit).toEqual({ count: 3, xp: 15 });
+    expect(g.fruitStreak.current).toBe(3);
+    expect(g.badges.find((b) => b.id === 'fruit')!.value).toBe(3);
+    expect(g.lager.obst.value).toBe(3);
+  });
+  it('höheres Tagesziel: 2 Portionen nötig; Saft allein zählt nicht', () => {
+    const g = computeGame(base({ fruitGoal: 2, entries: [fruit('2026-01-14', 'Banane', 120, 'basic:banane'), fruit('2026-01-13', 'Orangensaft', 300)] }));
+    expect(g.breakdown.fruit.count).toBe(0);
+    const g2 = computeGame(base({ fruitGoal: 2, entries: [fruit('2026-01-14', 'Banane', 120, 'basic:banane'), fruit('2026-01-14', 'Weintrauben', 100)] }));
+    expect(g2.breakdown.fruit.count).toBe(1);
+  });
+});

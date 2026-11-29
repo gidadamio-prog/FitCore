@@ -124,6 +124,11 @@ export function StreakChips({ game, compact = false }: { game: GameState; compac
       <span className={cn('inline-flex items-center gap-1 rounded-full bg-accent/15', chip)} data-testid="train-streak" title="Wochen in Folge mit Training">
         <Swords className="h-4 w-4 text-accent" /> {game.trainStreak.current} {compact ? 'Wochen' : 'Wochen trainiert'}
       </span>
+      {game.fruitStreak.current > 0 && (
+        <span className={cn('inline-flex items-center gap-1 rounded-full bg-[#c0392b]/15', chip)} data-testid="fruit-streak-chip" title="Tage in Folge mit Obst-Ziel">
+          <span aria-hidden>🍎</span> {game.fruitStreak.current} {game.fruitStreak.current === 1 ? (compact ? 'Tag' : 'Tag Obst') : compact ? 'Tage' : 'Tage Obst'}
+        </span>
+      )}
       <span className={cn('inline-flex items-center gap-1 rounded-full bg-fg/[0.06] text-muted', chip)} title="Pro Woche darf ein Tag fehlen, ohne dass die Ernährungs-Serie reißt.">
         <Shield className="h-4 w-4" /> {compact ? (game.logStreak.shieldUsedThisWeek ? 'Schild weg' : 'Schild') : `Schild ${game.logStreak.shieldUsedThisWeek ? 'diese Woche verbraucht' : 'bereit'}`}
       </span>

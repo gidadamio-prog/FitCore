@@ -4,7 +4,7 @@
  */
 import type { DayFacts } from './gamification';
 
-export type StationId = 'lager' | 'proviant' | 'training' | 'pfad' | 'brunnen' | 'heiler' | 'kartentisch';
+export type StationId = 'lager' | 'proviant' | 'training' | 'pfad' | 'brunnen' | 'obst' | 'heiler' | 'kartentisch';
 
 export interface StationDef {
   id: StationId;
@@ -23,6 +23,7 @@ export const STATIONS: StationDef[] = [
   { id: 'training', title: 'Übungsplatz', unit: 'Trainingseinheiten', tiers: [0, 10, 40, 100], names: ['Übungswiese', 'Kampfschule', 'Trainingsplatz', 'Arena'] },
   { id: 'pfad', title: 'Wanderpfad', unit: 'Tage Schrittziel', tiers: [0, 7, 30, 90], names: ['Feldweg', 'Gepflasterter Weg', 'Handelsstraße', 'Kaiserstraße'] },
   { id: 'brunnen', title: 'Brunnen', unit: 'Tage Trinkziel', tiers: [0, 7, 30, 90], names: ['Dorfbrunnen', 'Quellhaus', 'Zierbrunnen', 'Thermen'] },
+  { id: 'obst', title: 'Obstkorb', unit: 'Obsttage', tiers: [0, 7, 30, 90], names: ['Obstkorb', 'Obstgarten', 'Marktstand', 'Garten der Hesperiden'] },
   { id: 'heiler', title: 'Heilerzelt', unit: 'Messtage', tiers: [0, 7, 30, 90], names: ['Heilerzelt', 'Kräutergarten', 'Hospiz', 'Tempel der Heilung'] },
   { id: 'kartentisch', title: 'Kartentisch', unit: 'eroberte Regionen', tiers: [0, 2, 5, 9], names: ['Kartentisch', 'Kriegszelt', 'Kommandoturm', 'Kriegsrat'] },
 ];
@@ -64,6 +65,7 @@ export function lagerState(i: { facts: DayFacts[]; today: string; conquered: num
     training: past.reduce((a, f) => a + f.workouts, 0),
     pfad: count((f) => f.stepsHit),
     brunnen: count((f) => f.waterHit),
+    obst: count((f) => f.fruitHit),
     heiler: count((f) => f.weighIn || f.recovery),
     kartentisch: i.conquered,
   };
