@@ -3,11 +3,11 @@ import { getSettings, setSetting } from './profileRepo';
 import { today } from '@/domain/dates';
 import type { GameState } from '@/domain/gamification';
 import { hash, lootSets, rollLoot } from '@/domain/armor';
-import { foeFor, simulateFight, type FightResult, type Foe, type Stats } from '@/domain/combat';
-import { heroStatsFor, trainedToday } from '@/domain/gear';
+import { analyseDefeat, foeFor, simulateFight, stagesCrossed, type FightAnalysis, type FightResult, type Foe, type Stats } from '@/domain/combat';
+import { gearGaps, heroStatsFor, trainedToday } from '@/domain/gear';
 import { badgeTiers, bossOfRegionId } from '@/domain/equipment';
 import { pickWeapon, weaponLootIds } from '@/domain/weapons';
-import { PITY, dismantled, effectiveLists, lootDrought, matsFor, type Mats } from '@/domain/forge';
+import { PITY, addMats, dismantled, matBalance, effectiveLists, lootDrought, matsFor, type Mats } from '@/domain/forge';
 import {
   AP_COST,
   REGIONS,
@@ -83,6 +83,12 @@ export interface FightOutcome {
   /** Boss: Max-LP und ob er gefallen ist */
   bossHpMax?: number;
   killed?: boolean;
+  /** Niederlage: Trostpreis (etwas Material, ein Viertel der Denare) */
+  consolation?: boolean;
+  /** Belagerung: in diesem Angriff erreichte Etappen (75 % / 40 % Rest-LP) */
+  stages?: string[];
+  /** Für die Kampf-Analyse bei Niederlage */
+  analysis?: FightAnalysis;
 }
 
 /** Besitz nach Zerlegen (zerlegte Teile können wieder fallen) */
@@ -114,6 +120,11 @@ function weaponDrop(key: string, source: keyof typeof WEAPON_DROP_CHANCE, region
   return id ? [id] : [];
 }
 
+function analysis(game: GameState, s: Awaited<ReturnType<typeof getSettings>>, ri: number, hero: Stats, kampfgeist: boolean, form?: number): FightAnalysis {
+  const gaps = gearGaps(game, s.hero!, s.purchases, s.armorLoot, s.forgeLog, matBalance(s.worldLog ?? [], s.forgeLog ?? []));
+  return analyseDefeat({ hero, regionIdx: ri, level: game.level.level, kampfgeist, form, ...gaps });
+}
+
 export async function fight(nodeId: string, game: GameState): Promise<FightOutcome> {
   const { s, log, state, ap } = await load(game);
   const n = nodeById(nodeId);
@@ -141,9 +152,13 @@ export async function fight(nodeId: string, game: GameState): Promise<FightOutco
     ({ loot, pity } = withPity(loot, log, `${nodeId}|${at}`, game, s, state, ri, src));
     denare = Math.round((n.type === 'elite' ? 20 : 5) * (1 + ri * 0.3) * (1 + hash(at)));
     mats = matsFor(src, ri, `${nodeId}|${at}`);
+  } else {
+    // Trostpreis: Lehrgeld zahlt sich ein wenig aus
+    denare = Math.round(((n.type === 'elite' ? 20 : 5) * (1 + ri * 0.3) * (1 + hash(at))) / 4);
+    mats = n.type === 'elite' ? { eisen: 1, silber: 1 } : { eisen: 1 };
   }
   await append(log, { k: 'fight', at, date: d, node: nodeId, ap: cost, won: result.won, loot, denare, mats }, loot);
-  return { foe, hero, result, loot, denare, mats, pity, kampfgeist: kg, regionName: REGIONS[ri]!.name };
+  return { foe, hero, result, loot, denare, mats, pity, kampfgeist: kg, regionName: REGIONS[ri]!.name, consolation: !result.won, analysis: result.won ? undefined : analysis(game, s, ri, hero, kg, result.form) };
 }
 
 export async function openChest(nodeId: string, game: GameState) {
@@ -183,8 +198,15 @@ export async function siege(nodeId: string, game: GameState): Promise<FightOutco
   const result = simulateFight(hero, foe, `${nodeId}|${at}`, { kampfgeist: kg, foeHp: left });
   const killed = result.foeHpEnd <= 0;
   const loot = killed ? [...rollLoot(`${nodeId}|${at}`, 1, lootCtx(game, s, state), 0, lootSets(regionIndex(n.region), 'boss')), ...weaponDrop(`${nodeId}|${at}`, 'boss', regionIndex(n.region), game, s, state)] : [];
-  const denare = killed ? 100 + regionIndex(n.region) * 40 : 0;
-  const mats = matsFor(killed ? 'boss' : 'belagerung', regionIndex(n.region), `${nodeId}|${at}`);
+  const ri = regionIndex(n.region);
+  // Etappen: 75 % und 40 % Rest-LP – jede einmal, mit Etappen-Belohnung
+  const stages = stagesCrossed(left / foe.hp, result.foeHpEnd / foe.hp);
+  let denare = (killed ? 100 + ri * 40 : 0) + stages.length * (40 + ri * 15);
+  let mats = matsFor(killed ? 'boss' : 'belagerung', ri, `${nodeId}|${at}`);
+  for (const st of stages) mats = addMats(mats, st.at < 0.5 ? { silber: 1, gold: 1 } : { silber: 1 });
+  denare = Math.round(denare);
   await append(log, { k: 'siege', at, date: d, node: nodeId, ap: AP_COST.siege, dmg: result.dealt, killed, loot, denare, mats }, loot);
-  return { foe, hero, result, loot, denare, mats, kampfgeist: kg, regionName: r.name, bossHpMax: foe.hp, killed };
+  // Analyse auch bei Belagerungen, die deutlich unter dem möglichen Tagesschaden blieben
+  const weak = !killed && result.dealt < Math.ceil(foe.hp * 0.25) * 0.6;
+  return { foe, hero, result, loot, denare, mats, kampfgeist: kg, regionName: r.name, bossHpMax: foe.hp, killed, stages: stages.map((st) => `${st.name} (${Math.round(st.at * 100)} %)`), analysis: weak ? analysis(game, s, ri, hero, kg, result.form) : undefined };
 }

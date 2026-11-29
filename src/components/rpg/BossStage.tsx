@@ -1,6 +1,7 @@
 // Boss-Auftritt (Kartentisch auf dem Dashboard): der aktuelle Hauptstadt-Gegner, leicht in Bewegung.
 import type { ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { BOSS_STAGES } from '@/domain/combat';
 import { fmt } from '@/components/ui';
 import type { GameState } from '@/domain/gamification';
 import { BossFigure } from './Visuals';
@@ -28,6 +29,9 @@ export function BossStage({ game, onOpen, cta, compact = false, bg, badge, kicke
         <div>
           <div className="relative h-3 w-full overflow-hidden rounded-full bg-white/15 ring-1 ring-white/20" role="progressbar" aria-label={`Lebenspunkte ${c.boss.name}`} aria-valuemin={0} aria-valuemax={c.boss.hp} aria-valuenow={c.remaining}>
             <div className="absolute inset-y-0 left-0 rounded-full bg-danger transition-[width] duration-700 ease-out" style={{ width: `${pct}%` }} />
+            {BOSS_STAGES.map((st) => (
+              <div key={st.at} className="absolute inset-y-0 w-0.5 bg-gold" style={{ left: `${st.at * 100}%` }} title={`Etappe: ${st.name} (${Math.round(st.at * 100)} %)`} />
+            ))}
           </div>
           <div className="mt-1 flex items-center justify-between text-xs text-white/80">
             <span className="tabular-nums" data-testid="stage-boss-hp">
