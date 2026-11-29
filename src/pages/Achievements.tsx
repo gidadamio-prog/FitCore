@@ -16,10 +16,12 @@ import { DailyQuestBanner, QuestBoard } from '@/components/QuestBoard';
 import { ArenaTab } from './game/ArenaTab';
 import { MarketTab } from './game/MarketTab';
 import { InventoryTab } from './game/InventoryTab';
+import { TalentTab } from './game/TalentTab';
 
-type GameTab = 'held' | 'inventar' | 'auftraege' | 'arena' | 'markt';
+type GameTab = 'held' | 'talente' | 'inventar' | 'auftraege' | 'arena' | 'markt';
 const GAME_TABS: { value: GameTab; label: string }[] = [
   { value: 'held', label: 'Held' },
+  { value: 'talente', label: 'Talente' },
   { value: 'inventar', label: 'Inventar' },
   { value: 'auftraege', label: 'Aufträge' },
   { value: 'arena', label: 'Arena' },
@@ -51,7 +53,7 @@ export function HeroHall() {
   if (!game) return null;
   return (
     <div className="space-y-4">
-      <PageHeader title="Held" subtitle="Dein Held, seine Ausrüstung, Aufträge, Arena und Markt – gespeist aus deinen echten Einträgen." />
+      <PageHeader title="Held" subtitle="Dein Held, Talente, Ausrüstung, Aufträge, Arena und Markt – gespeist aus deinen echten Einträgen." />
       <button type="button" onClick={() => nav('/karte')} className="flex w-full items-center gap-3 rounded-2xl border border-gold/30 bg-gold/[0.06] p-3 text-left" data-testid="hall-map">
         <MapIcon className="h-6 w-6 shrink-0 text-gold" />
         <span className="min-w-0 flex-1">
@@ -73,6 +75,7 @@ export function HeroHall() {
         items={GAME_TABS}
       />
       {tab === 'held' && <HeroTab game={game} />}
+      {tab === 'talente' && <TalentTab game={game} />}
       {tab === 'auftraege' && (
         <Card data-testid="week-quests">
           <CardTitle>Aufträge der Woche</CardTitle>

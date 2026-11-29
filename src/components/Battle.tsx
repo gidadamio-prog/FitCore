@@ -2,7 +2,7 @@
 // Auf der Weltkarte: Kampfszene gegen Gegnertrupps, Elite-Gegner und Bosse (Belagerung).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Map as MapIcon, Swords, Zap, Coins, Flame, Hammer, Flag, ChevronRight, Lightbulb } from 'lucide-react';
+import { Map as MapIcon, Swords, Zap, Coins, Flame, Hammer, Flag, ChevronRight, Lightbulb, Sparkles } from 'lucide-react';
 import { BOSS_STAGES, type FightAnalysis } from '@/domain/combat';
 import { matText } from '@/domain/forge';
 import { Button, cn, fmt } from './ui';
@@ -143,11 +143,12 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
     if (done) return;
     const t = setTimeout(() => setStep((s) => s + 1), step < 0 ? 900 : BEAT_MS);
     const b = blows[step];
-    if (b?.by === 'hero') {
+    if (b?.by === 'hero' && b.dmg > 0) {
       navigator.vibrate?.(30);
-      sfx('swing');
+      if (!b.kind) sfx('swing');
       sfx('hit', b.dmg >= o.foe.hp * 0.2);
-    } else if (b?.by === 'foe') sfx('hurt');
+    } else if (b?.by === 'hero' && b.heal) sfx('ap');
+    else if (b?.by === 'foe' && b.dmg > 0) sfx('hurt');
     return () => clearTimeout(t);
   }, [step, done, blows, o.foe.hp]);
   const won = o.foe.kind === 'boss' ? !!o.killed : o.result.won;
@@ -168,6 +169,11 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
   const boss = isBoss ? CAMPAIGN.find((b) => b.name === o.foe.name) : undefined;
   const rewards = useMemo(() => (boss && o.killed ? bossRewards(boss.id, traitAvailable) : []), [boss, o.killed]);
   const blow = !done && cur && step >= 0 ? cur : null;
+  const skillsUsed = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const b of blows) if (b.skill && (b.by === 'hero' || b.skill === 'Unbeugsam' || b.skill === 'Göttlicher Schild')) m.set(b.skill, (m.get(b.skill) ?? 0) + 1);
+    return [...m.entries()];
+  }, [blows]);
 
   const verdict = isBoss ? (o.killed ? `${o.foe.name} ist gefallen!` : 'Belagerung fortgesetzt') : o.result.won ? 'Sieg!' : 'Rückzug';
   return (
@@ -204,22 +210,45 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
             <Bar value={heroHp} max={o.hero.hp} color="bg-accent" label="Deine Lebenspunkte" small />
           </div>
           {blow?.by === 'foe' && (
-            <div key={step} className="dmg-float absolute left-1/2 top-[10%] -translate-x-1/2 font-brand text-2xl font-bold text-danger drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
-              −{fmt(blow.dmg)}
+            <div key={step} className="dmg-float absolute left-1/2 top-[10%] -translate-x-1/2 whitespace-nowrap text-center font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" data-testid="battle-foe-blow">
+              {blow.dodged ? <span className="text-xl text-white">Ausgewichen!</span> : blow.stun ? null : <span className="text-2xl text-danger">−{fmt(blow.dmg)}</span>}
+              {blow.skill && <div className="text-xs uppercase tracking-widest text-gold">{blow.skill}</div>}
             </div>
           )}
+          {blow?.heal ? (
+            <div key={`heal${step}`} className="dmg-float absolute left-1/2 top-[30%] -translate-x-1/2 whitespace-nowrap font-brand text-xl font-bold text-[#7ee08a] drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
+              +{fmt(blow.heal)}
+            </div>
+          ) : null}
         </div>
         <div className="relative w-[46%] max-w-[256px]">
           <div key={`f${step}`} className={cn('relative', step < 0 && !reduced && 'battle-enter-right', blow?.by === 'hero' && 'battle-hit', done && (isBoss ? o.killed : o.result.won) && 'battle-defeat')}>
             <BossFigure boss={boss ?? { id: `foe-${o.foe.kind}`, name: o.foe.name }} idle={!blow} />
           </div>
-          {blow?.by === 'hero' && <div className="battle-slash pointer-events-none absolute inset-0" aria-hidden />}
-          {blow?.by === 'hero' && (
-            <div key={step} className={cn('dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]', blow.crit ? 'text-4xl text-[#ffcf4a]' : 'text-3xl text-gold')} data-testid="battle-damage">
+          {blow?.by === 'hero' && blow.dmg > 0 && !blow.kind && <div className="battle-slash pointer-events-none absolute inset-0" aria-hidden />}
+          {blow?.by === 'hero' && blow.dmg > 0 && (
+            <div
+              key={step}
+              className={cn('dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap text-center font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]', blow.kind ? 'text-2xl text-[#b58cff]' : blow.crit ? 'text-4xl text-[#ffcf4a]' : 'text-3xl text-gold')}
+              data-testid="battle-damage"
+            >
               −{fmt(blow.dmg)}
+              {blow.skill && <div className="text-xs uppercase tracking-widest text-white" data-testid="battle-skill">{blow.skill}</div>}
               {blow.crit && <div className="text-center text-xs uppercase tracking-widest">Kritisch!</div>}
             </div>
           )}
+          {blow?.by === 'hero' && !blow.dmg && blow.skill && (
+            <div key={step} className="dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap font-brand text-sm font-bold uppercase tracking-widest text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" data-testid="battle-skill">
+              {blow.skill}
+            </div>
+          )}
+          {blow?.by === 'foe' && (blow.stun || blow.reflect) ? (
+            <div key={`f${step}`} className="dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap text-center font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
+              {blow.stun && <span className="text-xl text-[#8fd3ff]">Betäubt!</span>}
+              {blow.reflect ? <span className="text-2xl text-gold">−{fmt(blow.reflect)}</span> : null}
+              {blow.reflect ? <div className="text-xs uppercase tracking-widest text-white">Vergeltung</div> : null}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -232,6 +261,11 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
             <span className="flex items-center gap-1">
               <Swords className="h-4 w-4 text-gold" /> {fmt(o.result.dealt)} Schaden
             </span>
+            {skillsUsed.length > 0 && (
+              <span className="flex items-center gap-1" data-testid="battle-skills">
+                <Sparkles className="h-4 w-4 text-gold" /> {skillsUsed.map(([n, c]) => (c > 1 ? `${n} ×${c}` : n)).join(' · ')}
+              </span>
+            )}
             {o.kampfgeist && (
               <span className="flex items-center gap-1 text-gold">
                 <Flame className="h-4 w-4" /> Kampfgeist +15 %

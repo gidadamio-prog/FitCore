@@ -5,6 +5,14 @@ import { inventory, normalizeLoadout, type InventoryExtra, type SlotId } from '.
 import { heroStats, type Stats } from './combat';
 import type { Hero } from './rpg';
 import { dismantled, forgeLevels, upgradeCost, type ForgeEvent, type Mat } from './forge';
+import { kitFor, sanitizeSkills, sanitizeTalents, talentPoints, talentStatBonus, skillSlots, unlockedSkills, type SkillId } from './talents';
+
+/** Gelernte Talente und ausgerüstete Fähigkeiten des Helden (bereinigt); ohne gespeicherte Auswahl: freigeschaltete der Reihe nach */
+export function heroTalents(hero: Hero, level: number): { talents: string[]; skills: SkillId[]; free: number; freeSlots: number } {
+  const talents = sanitizeTalents(hero.talents, level);
+  const skills = hero.skills ? sanitizeSkills(hero.skills, talents, level) : unlockedSkills(talents).slice(0, skillSlots(level));
+  return { talents, skills, free: talentPoints(level) - talents.length, freeSlots: Math.max(0, Math.min(skillSlots(level), unlockedSkills(talents).length) - skills.length) };
+}
 
 export const bossNameById = (id: string) => {
   const b = id.startsWith('limes') ? bossAt(CAMPAIGN.length) : CAMPAIGN.find((x) => x.id === id);
@@ -28,11 +36,14 @@ export function heroStatsFor(game: GameState, hero: Hero, purchases: string[], l
   const loadout = normalizeLoadout(hero.loadout, inv, hero.classId);
   const worn = new Map(inv.map((o) => [o.def.id, o.worn]));
   const levels = forgeLevels(forgeLog);
-  return heroStats(game.level.level, loadout, (id) => worn.get(id) ?? null, (id) => levels.get(id) ?? 0);
+  const base = heroStats(game.level.level, loadout, (id) => worn.get(id) ?? null, (id) => levels.get(id) ?? 0);
+  const t = heroTalents(hero, game.level.level);
+  const b = talentStatBonus(t.talents);
+  return { atk: Math.round(base.atk * (1 + b.atk)), def: Math.round(base.def * (1 + b.def)), hp: Math.round(base.hp * (1 + b.hp)), kit: kitFor(t.talents, t.skills) };
 }
 
 /** Lücken in der Ausrüstung (für die Kampf-Analyse): leere Plätze, keine Waffe, Schmiede möglich */
-export function gearGaps(game: GameState, hero: Hero, purchases: string[], loot: string[], forgeLog: ForgeEvent[], mats: Partial<Record<Mat, number>>): { emptyArmorSlots: number; noWeapon: boolean; canForge: boolean } {
+export function gearGaps(game: GameState, hero: Hero, purchases: string[], loot: string[], forgeLog: ForgeEvent[], mats: Partial<Record<Mat, number>>): { emptyArmorSlots: number; noWeapon: boolean; canForge: boolean; freePoints: number; freeSlots: number } {
   const inv = inventory(game.badges, hero.classId, game.rank.rank.level, purchases, gearExtra(game, loot, forgeLog));
   const loadout = normalizeLoadout(hero.loadout, inv, hero.classId);
   const levels = forgeLevels(forgeLog);
@@ -43,6 +54,8 @@ export function gearGaps(game: GameState, hero: Hero, purchases: string[], loot:
     emptyArmorSlots: armorSlots.filter((sl) => !loadout[sl]).length,
     noWeapon: !loadout.main,
     canForge: equipped.some((id) => (levels.get(id) ?? 0) < 3 && enough(upgradeCost((levels.get(id) ?? 0) + 1, false))),
+    freePoints: heroTalents(hero, game.level.level).free,
+    freeSlots: heroTalents(hero, game.level.level).freeSlots,
   };
 }
 

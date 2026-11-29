@@ -11,6 +11,27 @@ import type { GameState } from '@/domain/gamification';
 import { formatDate, today } from '@/domain/dates';
 import { CharacterSheet, ClassFocusCard, LifePathCard } from './CharacterSheet';
 import { useCountUp } from '@/hooks/motion';
+import { useNavigate } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
+import { heroTalents } from '@/domain/gear';
+import { combatClass } from '@/domain/talents';
+
+/** Hinweis auf freie Talentpunkte und leere Fähigkeitsplätze */
+function TalentCallout({ hero, game }: { hero: Hero; game: GameState }) {
+  const nav = useNavigate();
+  const t = heroTalents(hero, game.level.level);
+  if (t.free <= 0 && t.freeSlots <= 0) return null;
+  return (
+    <button type="button" onClick={() => nav('/held?tab=talente')} className="flex w-full items-center gap-3 rounded-2xl border border-gold/40 bg-gold/10 p-3 text-left" data-testid="talent-callout">
+      <Sparkles className="h-6 w-6 shrink-0 text-gold" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">{t.free > 0 ? `${t.free} Talentpunkt${t.free === 1 ? '' : 'e'} frei` : `${t.freeSlots} Fähigkeitsplatz frei`}</span>
+        <span className="block text-xs text-muted">Im Talentbaum Werte und Fähigkeiten lernen – ohne sie wird es auf der Karte schnell eng.</span>
+      </span>
+      <ChevronRight className="h-4 w-4 text-muted" />
+    </button>
+  );
+}
 
 export const TIER_COLORS = ['', '#b0743a', '#aab3bd', 'rgb(var(--gold))', '#a0244a'];
 
@@ -32,7 +53,8 @@ export function HeroForm({ initial, onDone }: { initial?: Hero | null; onDone?: 
         </Field>
       </div>
       <div>
-        <div className="mb-2 text-sm font-medium">Klasse</div>
+        <div className="mb-2 text-sm font-medium">Trainingsklasse</div>
+        <p className="-mt-1 mb-2 text-xs text-muted">Bestimmt deinen Trainingsfokus. Deine Kampfklasse (Krieger, Magier …) entsteht später im Talentbaum.</p>
         <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Klasse">
           {HERO_CLASSES.map((c) => (
             <button
@@ -107,6 +129,7 @@ export function HeroSummary({ hero, game, compact = false }: { hero: Hero; game:
           {hero.title && <span className="ml-1 text-sm font-normal text-gold">{hero.title}</span>}
         </div>
         <div className="text-xs text-muted">
+          {combatClass(heroTalents(hero, lv.level).talents).main ? `${combatClass(heroTalents(hero, lv.level).talents).name} · ` : ''}
           {cls?.name} · <span data-testid="hero-level">Stufe {lv.level}</span> · Kampfwert <span data-testid="battle-score">{fmt(score)}</span>
         </div>
         <Progress className="mt-2" value={lv.progress * 100} max={100} label="Fortschritt zur nächsten Stufe" />
@@ -133,6 +156,7 @@ export function HeroTab({ game }: { game: GameState }) {
     <div className="stagger grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card className="space-y-4">
         <HeroSummary hero={hero} game={game} />
+        <TalentCallout hero={hero} game={game} />
         <CharacterSheet hero={hero} game={game} />
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>

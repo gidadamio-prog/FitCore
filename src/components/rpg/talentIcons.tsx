@@ -1,0 +1,72 @@
+// Symbole für Klassen, Fähigkeiten und Schlusssteine des Talentbaums (bis eigene Grafiken da sind).
+import {
+  ArrowUpRight,
+  Axe,
+  BowArrow,
+  Droplet,
+  Eye,
+  Fence,
+  Flame,
+  FlaskConical,
+  Footprints,
+  Ghost,
+  Hammer,
+  HeartCrack,
+  Megaphone,
+  Moon,
+  PawPrint,
+  Shield,
+  ShieldHalf,
+  ShieldPlus,
+  Skull,
+  Snowflake,
+  Sparkles,
+  Sun,
+  Target,
+  Tornado,
+  WandSparkles,
+  Zap,
+  Crown,
+  Crosshair,
+  type LucideIcon,
+} from 'lucide-react';
+import type { KeystoneId, SkillId, TalentClassId } from '@/domain/talents';
+
+export const CLASS_ICON: Record<TalentClassId, LucideIcon> = {
+  krieger: Axe,
+  paladin: ShieldHalf,
+  magier: WandSparkles,
+  hexer: Skull,
+  assassine: Moon,
+  waldlaeufer: BowArrow,
+};
+
+export const SKILL_ICON: Record<SkillId, LucideIcon> = {
+  wuchtschlag: Hammer,
+  kriegsschrei: Megaphone,
+  wirbelwind: Tornado,
+  schildschlag: Shield,
+  'heiliges-licht': Sun,
+  'goettlicher-schild': ShieldPlus,
+  feuerball: Flame,
+  frostnova: Snowflake,
+  meteor: Sparkles,
+  fluch: HeartCrack,
+  lebensentzug: Droplet,
+  seelenfeuer: Ghost,
+  hinterhalt: Eye,
+  giftklinge: FlaskConical,
+  schattenschritt: Footprints,
+  mehrfachschuss: ArrowUpRight,
+  falle: Fence,
+  'gezielter-schuss': Target,
+};
+
+export const KEYSTONE_ICON: Record<KeystoneId, LucideIcon> = {
+  unbeugsam: Crown,
+  vergeltung: Zap,
+  ueberladung: Sparkles,
+  'dunkler-pakt': Skull,
+  todesmal: Crosshair,
+  tierbegleiter: PawPrint,
+};

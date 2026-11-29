@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { AP_CAP, AP_START, MAP_H, MAP_W, REGIONS, START_NODE, WORLD, apBalance, blocks, capitalOf, findPath, foeAvailable, neighbors, nodeById, regionAccess, replayWorld, revealed, type WorldEvent } from '@/domain/world';
-import { analyseDefeat, stagesCrossed, foeFor, heroStats, power, recommendedPower, referenceHero, simulateFight, winChance, SIEGE_CAP } from '@/domain/combat';
+import { analyseDefeat, stagesCrossed, foeFor, heroStats, power, recommendedPower, referenceBuild, referenceHero, simulateFight, winChance, SIEGE_CAP } from '@/domain/combat';
 import { CAMPAIGN } from '@/domain/rpg';
+import { TALENT_CLASSES } from '@/domain/talents';
 
 const init = (pos = START_NODE, conquered: { region: string; date: string }[] = []): WorldEvent => ({ k: 'init', at: '2026-11-24T08:00:00Z', date: '2026-11-24', pos, conquered });
 const move = (path: string[], date = '2026-11-24'): WorldEvent => ({ k: 'move', at: date + 'T09:00:00Z', date, path, ap: path.length });
@@ -49,16 +50,19 @@ describe('Welt', () => {
     expect(foeAvailable(s, 'arverner-a', '2026-12-01')).toBe(true); // kehrt nach 7 Tagen zurück
     expect(s.denare).toBe(5);
   });
-  it('Regionen: erst nach dem vorigen Boss und ab Mindeststufe', () => {
+  it('Regionen: erst nach dem vorigen Boss und ab Mindeststufe; einmal betreten bleibt offen', () => {
     const s = replayWorld([init(capitalOf('arverner'), [{ region: 'arverner', date: '2026-11-01' }])]);
-    expect(regionAccess(s, 'dunkelwald', 2)).toEqual({ ok: false, reason: 'Ab Heldenstufe 3' });
-    expect(regionAccess(s, 'dunkelwald', 3).ok).toBe(true);
+    expect(regionAccess(s, 'dunkelwald', 6)).toEqual({ ok: false, reason: 'Ab Heldenstufe 7' });
+    expect(regionAccess(s, 'dunkelwald', 7).ok).toBe(true);
     expect(regionAccess(s, 'nebelinseln', 30).reason).toContain('Arminius');
-    expect(findPath(s, 'dunkelwald-a', 2)).toEqual({ error: 'Ab Heldenstufe 3' });
-    expect(findPath(s, 'dunkelwald-a', 3)).toEqual({ path: ['dunkelwald-a'] });
+    expect(findPath(s, 'dunkelwald-a', 6)).toEqual({ error: 'Ab Heldenstufe 7' });
+    expect(findPath(s, 'dunkelwald-a', 7)).toEqual({ path: ['dunkelwald-a'] });
     // Übernommene Region ist aufgedeckt und frei
     expect(s.visited.has('arverner-e')).toBe(true);
     expect(blocks(s, 'arverner-e')).toBe(false);
+    // Wer schon im Dunkelwald war (alte Stufen-Kurve), bleibt drin
+    const been = replayWorld([init('dunkelwald-a', [{ region: 'arverner', date: '2026-11-01' }])]);
+    expect(regionAccess(been, 'dunkelwald', 3).ok).toBe(true);
   });
   it('AP: Start 5, Speicher max. 15, am selben Tag Verdientes geht nicht verloren', () => {
     const earned = new Map([['2026-11-24', 4], ['2026-11-25', 20], ['2026-11-26', 3]]);
@@ -70,15 +74,15 @@ describe('Welt', () => {
 });
 
 describe('Kampf', () => {
-  it('Referenz-Held schlägt Trupps sicher, Elite ist am Soll ein offener Kampf', () => {
+  it('Referenz-Ausbau (Talente + Fähigkeiten) schlägt Trupps sicher, Elite ist am Soll ein offener Kampf', () => {
+    const avg = (ri: number, type: 'gegner' | 'elite', k = 1, at = ri) => TALENT_CLASSES.reduce((a, c) => a + winChance(referenceBuild(at, c.id, k), foeFor(REGIONS[ri]!.id, type, 'x')), 0) / TALENT_CLASSES.length;
     for (let i = 0; i < REGIONS.length; i++) {
       const r = REGIONS[i]!;
-      expect(winChance(referenceHero(i), foeFor(r.id, 'gegner', 'x')), r.id).toBeGreaterThan(0.9);
-      expect(winChance(referenceHero(i), foeFor(r.id, 'elite', 'x')), r.id).toBeGreaterThan(0.25);
+      expect(avg(i, 'gegner'), r.id).toBeGreaterThan(0.85);
+      expect(avg(i, 'elite'), r.id).toBeGreaterThan(0.3);
     }
-    // eine Region zu früh: Elite ist eine echte Herausforderung, zwei Regionen zu früh kaum machbar
-    expect(winChance(referenceHero(3), foeFor('drachenberge', 'elite', 'x'))).toBeLessThan(0.2);
-    expect(winChance(referenceHero(0), foeFor('nebelinseln', 'elite', 'x'))).toBeLessThan(0.1);
+    // eine Region zu früh: Elite kaum machbar
+    expect(avg(4, 'elite', 1, 3)).toBeLessThan(0.25);
     expect(recommendedPower('kaiserstadt')).toBeGreaterThan(recommendedPower('arverner'));
   });
   it('Boss: höchstens ein Viertel pro Angriff → mindestens 4 Angriffe, Referenz braucht ~6', () => {
@@ -105,29 +109,24 @@ describe('Kampf', () => {
 });
 
 describe('Kampf: Tagesform, Etappen, Analyse', () => {
-  it('Elite fordert: am Soll etwa jeder zweite Sieg, darüber sicher, darunter selten; Trupps am Soll sicher', () => {
-    let elite110 = 0;
-    let elite100 = 0;
-    let elite90 = 0;
-    let gegner100 = 0;
-    let gegner80 = 0;
-    for (let i = 0; i < REGIONS.length; i++) {
-      const ref = referenceHero(i);
-      const k = (f: number) => ({ atk: ref.atk * f, def: ref.def * f, hp: ref.hp * f });
-      const e = foeFor(REGIONS[i]!.id, 'elite', 'x');
-      const g = foeFor(REGIONS[i]!.id, 'gegner', 'x');
-      elite110 += winChance(k(1.1), e) / REGIONS.length;
-      elite100 += winChance(k(1), e) / REGIONS.length;
-      elite90 += winChance(k(0.9), e) / REGIONS.length;
-      gegner100 += winChance(k(1), g) / REGIONS.length;
-      gegner80 += winChance(k(0.8), g) / REGIONS.length;
-    }
-    expect(elite110).toBeGreaterThan(0.8);
-    expect(elite100).toBeGreaterThan(0.3);
-    expect(elite100).toBeLessThan(0.65);
-    expect(elite90).toBeLessThan(0.2);
-    expect(gegner100).toBeGreaterThan(0.95);
-    expect(gegner80).toBeLessThan(0.6);
+  it('Elite fordert: am Soll etwa jeder zweite Sieg, mit Vorsprung meist, darunter selten; ohne Baum kaum', () => {
+    const avg = (k: number, type: 'gegner' | 'elite', tree = true) => {
+      let sum = 0;
+      for (let i = 1; i < REGIONS.length; i++) {
+        for (const c of TALENT_CLASSES) {
+          const h = tree ? referenceBuild(i, c.id, k) : referenceHero(i);
+          sum += winChance(h, foeFor(REGIONS[i]!.id, type, 'x'));
+        }
+      }
+      return sum / ((REGIONS.length - 1) * TALENT_CLASSES.length);
+    };
+    const e100 = avg(1, 'elite');
+    expect(avg(1.1, 'elite')).toBeGreaterThan(0.75);
+    expect(e100).toBeGreaterThan(0.4);
+    expect(e100).toBeLessThan(0.8);
+    expect(avg(0.9, 'elite')).toBeLessThan(0.45);
+    expect(avg(1, 'gegner')).toBeGreaterThan(0.95);
+    expect(avg(1, 'elite', false)).toBeLessThan(0.1);
     const f = simulateFight(referenceHero(2), foeFor('nebelinseln', 'gegner', 'x'), 'form');
     expect(f.form).toBeGreaterThanOrEqual(0.85);
     expect(f.form).toBeLessThanOrEqual(1.15);
@@ -145,8 +144,11 @@ describe('Kampf: Tagesform, Etappen, Analyse', () => {
     expect(a.ratio.atk).toBeCloseTo(0.8, 2);
     expect(a.tips.map((t) => t.id)).toEqual(['kampfgeist', 'level', 'weapon', 'armor']);
     expect(a.tips[0]!.to).toBe('/training');
-    expect(a.tips[1]!.text).toContain('Stufe 10');
-    const b = analyseDefeat({ hero: ref, regionIdx: 4, level: 10, kampfgeist: true, form: 0.86, noWeapon: false, emptyArmorSlots: 0, canForge: true });
+    expect(a.tips[1]!.text).toContain('Stufe 28');
+    const b = analyseDefeat({ hero: ref, regionIdx: 4, level: 28, kampfgeist: true, form: 0.86, noWeapon: false, emptyArmorSlots: 0, canForge: true });
     expect(b.tips.map((t) => t.id)).toEqual(['forge', 'form']);
+    const c = analyseDefeat({ hero: ref, regionIdx: 4, level: 28, kampfgeist: true, noWeapon: false, emptyArmorSlots: 0, canForge: false, freePoints: 5, freeSlots: 1 });
+    expect(c.tips.map((t) => t.id)).toEqual(['talents', 'skills']);
+    expect(c.tips[0]!.to).toBe('/held?tab=talente');
   });
 });

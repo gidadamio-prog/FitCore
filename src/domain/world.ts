@@ -29,17 +29,17 @@ export interface Region {
 
 export const REGIONS: Region[] = [
   { id: 'arverner', bossId: 'gallia', name: 'Arvernerhöhen', capital: 'Gergovia', minLevel: 1, terrain: 'huegel', cx: 300, cy: 1160, color: '#8a9a5b', foes: ['Wegelagerer', 'Wilde Hunde', 'Plünderer'], elite: 'Hauptmann der Plünderer' },
-  { id: 'dunkelwald', bossId: 'germania', name: 'Dunkelwald', capital: 'Teutoburg', minLevel: 3, terrain: 'wald', cx: 165, cy: 900, color: '#3f6b3a', foes: ['Wolfsrudel', 'Waldräuber', 'Wilderer'], elite: 'Schattenjäger' },
-  { id: 'nebelinseln', bossId: 'britannia', name: 'Nebelinseln', capital: 'Icenhall', minLevel: 5, terrain: 'kueste', cx: 120, cy: 620, color: '#5f7d8c', foes: ['Seeräuber', 'Strandplünderer', 'Moorgeister'], elite: 'Streitwagenlenker' },
-  { id: 'hirtenland', bossId: 'hispania', name: 'Hirtenland', capital: 'Numantia', minLevel: 7, terrain: 'weide', cx: 240, cy: 360, color: '#a3a05a', foes: ['Viehdiebe', 'Rebellen', 'Bergbanditen'], elite: 'Rebellenanführer' },
-  { id: 'drachenberge', bossId: 'dacia', name: 'Drachenberge', capital: 'Sarmizegetusa', minLevel: 9, terrain: 'gebirge', cx: 470, cy: 170, color: '#7a6a8a', foes: ['Bergtrolle', 'Drachenkultisten', 'Falkenreiter'], elite: 'Drachenbannerträger' },
-  { id: 'loewensteppe', bossId: 'africa', name: 'Löwensteppe', capital: 'Cirta', minLevel: 11, terrain: 'steppe', cx: 760, cy: 180, color: '#c4a050', foes: ['Steppenlöwen', 'Reiterbande', 'Söldner'], elite: 'Numidischer Reiterführer' },
-  { id: 'sobekdelta', bossId: 'aegyptus', name: 'Sobeks Delta', capital: 'Krokodilopolis', minLevel: 13, terrain: 'sumpf', cx: 880, cy: 430, color: '#4f8a7a', foes: ['Sumpfechsen', 'Grabräuber', 'Tempelwächter'], elite: 'Priester des Sobek' },
-  { id: 'gipfelreich', bossId: 'armenia', name: 'Gipfelreich', capital: 'Artaxata', minLevel: 15, terrain: 'hochland', cx: 860, cy: 720, color: '#8c7766', foes: ['Felsklauen', 'Bergwache', 'Schneewölfe'], elite: 'Königsgarde der Gipfel' },
-  { id: 'reiterwueste', bossId: 'parthia', name: 'Reiterwüste', capital: 'Ktesiphon', minLevel: 17, terrain: 'wueste', cx: 860, cy: 1010, color: '#c98a4b', foes: ['Wüstenreiter', 'Sandskorpione', 'Bogenschützen'], elite: 'Kataphrakt' },
-  { id: 'hunnensteppe', bossId: 'pannonia', name: 'Hunnensteppe', capital: 'Etzelburg', minLevel: 19, terrain: 'ebene', cx: 680, cy: 1230, color: '#9b6b4a', foes: ['Hunnenreiter', 'Brandschatzer', 'Steppenschamanen'], elite: 'Heerführer der Hunnen' },
-  { id: 'koenigsthron', bossId: 'persia', name: 'Thron der Könige', capital: 'Persepolis', minLevel: 21, terrain: 'palast', cx: 640, cy: 930, color: '#7a4f7a', foes: ['Unsterbliche', 'Kriegselefanten', 'Hofmagier'], elite: 'Hauptmann der Unsterblichen' },
-  { id: 'kaiserstadt', bossId: 'pons-milvius', name: 'Kaiserstadt', capital: 'Palatium', minLevel: 23, terrain: 'stadt', cx: 490, cy: 680, color: '#8a3a3a', foes: ['Prätorianer', 'Stadtwache', 'Verschwörer'], elite: 'Präfekt der Garde' },
+  { id: 'dunkelwald', bossId: 'germania', name: 'Dunkelwald', capital: 'Teutoburg', minLevel: 7, terrain: 'wald', cx: 165, cy: 900, color: '#3f6b3a', foes: ['Wolfsrudel', 'Waldräuber', 'Wilderer'], elite: 'Schattenjäger' },
+  { id: 'nebelinseln', bossId: 'britannia', name: 'Nebelinseln', capital: 'Icenhall', minLevel: 14, terrain: 'kueste', cx: 120, cy: 620, color: '#5f7d8c', foes: ['Seeräuber', 'Strandplünderer', 'Moorgeister'], elite: 'Streitwagenlenker' },
+  { id: 'hirtenland', bossId: 'hispania', name: 'Hirtenland', capital: 'Numantia', minLevel: 20, terrain: 'weide', cx: 240, cy: 360, color: '#a3a05a', foes: ['Viehdiebe', 'Rebellen', 'Bergbanditen'], elite: 'Rebellenanführer' },
+  { id: 'drachenberge', bossId: 'dacia', name: 'Drachenberge', capital: 'Sarmizegetusa', minLevel: 27, terrain: 'gebirge', cx: 470, cy: 170, color: '#7a6a8a', foes: ['Bergtrolle', 'Drachenkultisten', 'Falkenreiter'], elite: 'Drachenbannerträger' },
+  { id: 'loewensteppe', bossId: 'africa', name: 'Löwensteppe', capital: 'Cirta', minLevel: 33, terrain: 'steppe', cx: 760, cy: 180, color: '#c4a050', foes: ['Steppenlöwen', 'Reiterbande', 'Söldner'], elite: 'Numidischer Reiterführer' },
+  { id: 'sobekdelta', bossId: 'aegyptus', name: 'Sobeks Delta', capital: 'Krokodilopolis', minLevel: 40, terrain: 'sumpf', cx: 880, cy: 430, color: '#4f8a7a', foes: ['Sumpfechsen', 'Grabräuber', 'Tempelwächter'], elite: 'Priester des Sobek' },
+  { id: 'gipfelreich', bossId: 'armenia', name: 'Gipfelreich', capital: 'Artaxata', minLevel: 46, terrain: 'hochland', cx: 860, cy: 720, color: '#8c7766', foes: ['Felsklauen', 'Bergwache', 'Schneewölfe'], elite: 'Königsgarde der Gipfel' },
+  { id: 'reiterwueste', bossId: 'parthia', name: 'Reiterwüste', capital: 'Ktesiphon', minLevel: 53, terrain: 'wueste', cx: 860, cy: 1010, color: '#c98a4b', foes: ['Wüstenreiter', 'Sandskorpione', 'Bogenschützen'], elite: 'Kataphrakt' },
+  { id: 'hunnensteppe', bossId: 'pannonia', name: 'Hunnensteppe', capital: 'Etzelburg', minLevel: 59, terrain: 'ebene', cx: 680, cy: 1230, color: '#9b6b4a', foes: ['Hunnenreiter', 'Brandschatzer', 'Steppenschamanen'], elite: 'Heerführer der Hunnen' },
+  { id: 'koenigsthron', bossId: 'persia', name: 'Thron der Könige', capital: 'Persepolis', minLevel: 66, terrain: 'palast', cx: 640, cy: 930, color: '#7a4f7a', foes: ['Unsterbliche', 'Kriegselefanten', 'Hofmagier'], elite: 'Hauptmann der Unsterblichen' },
+  { id: 'kaiserstadt', bossId: 'pons-milvius', name: 'Kaiserstadt', capital: 'Palatium', minLevel: 72, terrain: 'stadt', cx: 490, cy: 680, color: '#8a3a3a', foes: ['Prätorianer', 'Stadtwache', 'Verschwörer'], elite: 'Präfekt der Garde' },
 ];
 
 /** Kartengröße (Weltkoordinaten = gemaltes Kartenbild 1060 × 1484, gestreckt); Regionsmitten oben sind für 1000 × 1400 angegeben */
@@ -324,7 +324,8 @@ export function regionAccess(s: WorldState, regionId: string | null, level: numb
   const i = regionIndex(regionId);
   const r = REGIONS[i]!;
   if (i > 0 && !s.conquered.has(REGIONS[i - 1]!.id)) return { ok: false, reason: `Erst ${bossOfRegion(REGIONS[i - 1]!).name} in ${REGIONS[i - 1]!.capital} besiegen` };
-  if (level < r.minLevel) return { ok: false, reason: `Ab Heldenstufe ${r.minLevel}` };
+  // Wer die Region schon betreten hat, bleibt drin (Stufen-Kurve 1.37: Regionen liegen jetzt bei Stufe 1–72)
+  if (level < r.minLevel && ![...s.visited].some((id) => nodeById(id)?.region === r.id)) return { ok: false, reason: `Ab Heldenstufe ${r.minLevel}` };
   return { ok: true };
 }
 
