@@ -78,8 +78,10 @@ export function foeFor(regionId: string, type: NodeType, name: string): Foe {
   const kind = type === 'hauptstadt' ? 'boss' : type === 'elite' ? 'elite' : 'gegner';
   const def = Math.round(ref.def * (kind === 'boss' ? 0.9 : kind === 'elite' ? 0.75 : 0.6));
   const perRound = heroHit(ref.atk, def);
-  const rounds = kind === 'boss' ? 32 : kind === 'elite' ? 5 : 3.5;
-  const hurt = kind === 'boss' ? 0.15 : kind === 'elite' ? 0.13 : 0.11;
+  // Einstiegsregion etwas milder, damit der erste Kampf eines frischen Helden sitzt
+  const intro = regionIndex(regionId) === 0;
+  const rounds = kind === 'boss' ? 32 : kind === 'elite' ? (intro ? 5.5 : 6.2) : intro ? 3.5 : 4.2;
+  const hurt = kind === 'boss' ? 0.15 : kind === 'elite' ? (intro ? 0.16 : 0.19) : intro ? 0.12 : 0.15;
   return { name, kind, def, hp: Math.round(perRound * rounds), atk: Math.round(hurt * ref.hp + 0.5 * ref.def) };
 }
 

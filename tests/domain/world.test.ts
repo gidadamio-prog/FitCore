@@ -70,14 +70,14 @@ describe('Welt', () => {
 });
 
 describe('Kampf', () => {
-  it('Referenz-Held schlägt Trupps sicher, Elite verlangt passende Ausrüstung', () => {
+  it('Referenz-Held schlägt Trupps sicher, Elite ist am Soll ein offener Kampf', () => {
     for (let i = 0; i < REGIONS.length; i++) {
       const r = REGIONS[i]!;
       expect(winChance(referenceHero(i), foeFor(r.id, 'gegner', 'x')), r.id).toBeGreaterThan(0.9);
-      expect(winChance(referenceHero(i), foeFor(r.id, 'elite', 'x')), r.id).toBeGreaterThan(0.8);
+      expect(winChance(referenceHero(i), foeFor(r.id, 'elite', 'x')), r.id).toBeGreaterThan(0.25);
     }
     // eine Region zu früh: Elite ist eine echte Herausforderung, zwei Regionen zu früh kaum machbar
-    expect(winChance(referenceHero(3), foeFor('drachenberge', 'elite', 'x'))).toBeLessThan(0.6);
+    expect(winChance(referenceHero(3), foeFor('drachenberge', 'elite', 'x'))).toBeLessThan(0.2);
     expect(winChance(referenceHero(0), foeFor('nebelinseln', 'elite', 'x'))).toBeLessThan(0.1);
     expect(recommendedPower('kaiserstadt')).toBeGreaterThan(recommendedPower('arverner'));
   });
@@ -104,18 +104,30 @@ describe('Kampf', () => {
   });
 });
 
-describe('Kampf: weichere Kurve, Etappen, Analyse', () => {
-  it('knapp unter dem Soll ist gewinnbar statt aussichtslos (Tagesform, kritische Treffer)', () => {
+describe('Kampf: Tagesform, Etappen, Analyse', () => {
+  it('Elite fordert: am Soll etwa jeder zweite Sieg, darüber sicher, darunter selten; Trupps am Soll sicher', () => {
+    let elite110 = 0;
+    let elite100 = 0;
     let elite90 = 0;
+    let gegner100 = 0;
     let gegner80 = 0;
     for (let i = 0; i < REGIONS.length; i++) {
       const ref = referenceHero(i);
       const k = (f: number) => ({ atk: ref.atk * f, def: ref.def * f, hp: ref.hp * f });
-      elite90 += winChance(k(0.9), foeFor(REGIONS[i]!.id, 'elite', 'x')) / REGIONS.length;
-      gegner80 += winChance(k(0.8), foeFor(REGIONS[i]!.id, 'gegner', 'x')) / REGIONS.length;
+      const e = foeFor(REGIONS[i]!.id, 'elite', 'x');
+      const g = foeFor(REGIONS[i]!.id, 'gegner', 'x');
+      elite110 += winChance(k(1.1), e) / REGIONS.length;
+      elite100 += winChance(k(1), e) / REGIONS.length;
+      elite90 += winChance(k(0.9), e) / REGIONS.length;
+      gegner100 += winChance(k(1), g) / REGIONS.length;
+      gegner80 += winChance(k(0.8), g) / REGIONS.length;
     }
-    expect(elite90).toBeGreaterThan(0.6);
-    expect(gegner80).toBeGreaterThan(0.8);
+    expect(elite110).toBeGreaterThan(0.8);
+    expect(elite100).toBeGreaterThan(0.3);
+    expect(elite100).toBeLessThan(0.65);
+    expect(elite90).toBeLessThan(0.2);
+    expect(gegner100).toBeGreaterThan(0.95);
+    expect(gegner80).toBeLessThan(0.6);
     const f = simulateFight(referenceHero(2), foeFor('nebelinseln', 'gegner', 'x'), 'form');
     expect(f.form).toBeGreaterThanOrEqual(0.85);
     expect(f.form).toBeLessThanOrEqual(1.15);
