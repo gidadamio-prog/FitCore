@@ -210,14 +210,14 @@ export function Today() {
                 <div className="grid grid-cols-3 gap-3">
                   <Stat label="Ziel" value={<span data-testid="target-kcal">{fmt(g.calorieTarget)}</span>} unit="kcal" />
                   <Stat label="Gegessen" value={<span data-testid="eaten-kcal">{fmt(t.kcal)}</span>} unit="kcal" />
-                  <Stat label="Training" value={<span data-testid="credited-kcal">+{fmt(s.credit.creditedKcal)}</span>} unit="kcal" sub={s.credit.rawKcal ? `geschätzt · ${profile.trainingCreditPct} % von ${fmt(s.credit.creditableKcal)}` : 'kein Training'} />
+                  <Stat label="Bewegung" value={<span data-testid="credited-kcal">+{fmt(s.credit.creditedKcal)}</span>} unit="kcal" sub={s.credit.rawKcal ? `geschätzt · ${profile.trainingCreditPct} % von ${fmt(s.credit.creditableKcal)}${s.training.some((i) => i.kind === 'steps') ? ' inkl. Schritte' : ''}` : 'kein Training'} />
                   <MacroBar label="Protein" value={t.protein} target={s.macros?.proteinG ?? g.proteinG} extra={s.macros?.extra.proteinG} color="protein" />
                   <MacroBar label="Kohlenhydrate" value={t.carbs} target={s.macros?.carbsG ?? g.carbsG} extra={s.macros?.extra.carbsG} color="carbs" />
                   <MacroBar label="Fett" value={t.fat} target={s.macros?.fatG ?? g.fatG} extra={s.macros?.extra.fatG} color="fat" />
                 </div>
                 {s.credit.rawKcal > 0 && profile.trainingCreditPct === 0 && (
                   <p className="mt-2 text-xs text-muted" data-testid="credit-hint">
-                    Du hast heute trainiert, aber Trainingsenergie wird nicht angerechnet – deine Ziele bleiben daher gleich.{' '}
+                    Du hast dich heute zusätzlich bewegt, aber diese Energie wird nicht angerechnet – deine Ziele bleiben daher gleich.{' '}
                     <button className="text-accent underline" onClick={() => nav('/settings?tab=energy')}>
                       Anrechnung einstellen
                     </button>

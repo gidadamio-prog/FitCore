@@ -31,7 +31,7 @@ export function useGame(): GameState | undefined {
   const day = today();
   return useMemo(() => {
     if (!data) return undefined;
-    const mealHits = mealHitsByDay({ entries: data.entries, goals: data.goals, workouts: data.workouts, cardio: data.cardio, profile: data.profile, mealIds: mealIds.split('|'), split: settings.mealSplit });
+    const mealHits = mealHitsByDay({ entries: data.entries, goals: data.goals, workouts: data.workouts, cardio: data.cardio, profile: data.profile, recovery: data.recovery, measurements: data.measurements, mealIds: mealIds.split('|'), split: settings.mealSplit });
     return computeGame({
       today: day,
       entries: data.entries,

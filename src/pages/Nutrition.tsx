@@ -120,7 +120,7 @@ function Diary() {
               {fmt(t.kcal)}
             </div>
             <div className="text-xs text-muted">
-              Ziel {g ? fmt(g.calorieTarget) : '–'} {s.credit.creditedKcal > 0 && `+ ${fmt(s.credit.creditedKcal)} Training (geschätzt)`}
+              Ziel {g ? fmt(g.calorieTarget) : '–'} {s.credit.creditedKcal > 0 && `+ ${fmt(s.credit.creditedKcal)} Bewegung (geschätzt)`}
             </div>
             {s.budget && (
               <div className="text-xs font-medium" data-testid="day-remaining">
@@ -240,11 +240,11 @@ function Diary() {
       <WaterCard date={date} goal={settings.waterGoalMl} total={s.waterMl} />
       {s.training.length > 0 && (
         <Card>
-          <CardTitle>Training heute</CardTitle>
+          <CardTitle>Training & Bewegung</CardTitle>
           <ul className="space-y-1 text-sm">
             {s.training.map((i) => (
               <li key={i.id} className="flex justify-between">
-                <span>{i.kind === 'workout' ? i.label : DAY_TYPE_LABELS.endurance + ': ' + i.label}</span>
+                <span data-testid={`energy-${i.kind}`}>{i.kind === 'cardio' ? DAY_TYPE_LABELS.endurance + ': ' + i.label : i.label}</span>
                 <span className="tabular-nums text-muted">
                   {fmt(i.kcal)} kcal {i.estimated ? '(geschätzt)' : '(manuell)'}
                 </span>

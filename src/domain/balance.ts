@@ -1,10 +1,10 @@
 // Gemeinsame Energiebilanz aus Ernährung und Training.
-import type { CardioSession, GoalVersion, Workout } from './types';
+import type { ActivityLevel, CardioSession, GoalVersion, Profile, Workout } from './types';
 import { ValidationError } from './energy';
 
 export interface TrainingEnergyItem {
   id: string;
-  kind: 'workout' | 'cardio';
+  kind: 'workout' | 'cardio' | 'steps';
   label: string;
   kcal: number; // geschätzt bzw. vom Nutzer überschrieben
   estimated: boolean;
@@ -31,6 +31,50 @@ export function trainingEnergyItems(workouts: Workout[], cardio: CardioSession[]
   return items;
 }
 
+/**
+ * Alltagsschritte, die der Aktivitätsfaktor schon enthält (grobe Zuordnung nach Tudor-Locke:
+ * sitzend < 5.000, leicht 5.000–7.500, mäßig 7.500–10.000, sehr aktiv 10.000–12.500, extrem > 12.500).
+ */
+export const STEP_BASELINE: Record<ActivityLevel, number> = { sedentary: 4000, light: 6000, moderate: 8500, active: 11000, very_active: 13500 };
+/** Netto-Energie beim Gehen über dem Ruheumsatz: ≈ 0,5 kcal je kg Körpergewicht und km */
+export const WALK_KCAL_PER_KG_KM = 0.5;
+/** Schrittlänge ≈ 41,5 % der Körpergröße */
+export const STRIDE_OF_HEIGHT = 0.415;
+
+export interface StepsEnergy {
+  steps: number;
+  baseline: number;
+  extraSteps: number;
+  km: number;
+  kcal: number;
+}
+
+export type StepsProfile = Pick<Profile, 'activityLevel' | 'heightCm' | 'stepCredit' | 'stepBaseline'>;
+
+export const stepBaselineFor = (p: Pick<Profile, 'activityLevel' | 'stepBaseline'>) => p.stepBaseline ?? STEP_BASELINE[p.activityLevel];
+
+/** Energie der Schritte über der Alltags-Basis des Aktivitätsfaktors (nur diese werden angerechnet). */
+export function stepsEnergy(steps: number, p: Pick<Profile, 'activityLevel' | 'heightCm' | 'stepBaseline'>, weightKg: number): StepsEnergy {
+  const baseline = stepBaselineFor(p);
+  const extraSteps = Math.max(0, Math.round(steps) - baseline);
+  const km = (extraSteps * (p.heightCm * STRIDE_OF_HEIGHT)) / 100 / 1000;
+  return { steps: Math.round(steps), baseline, extraSteps, km: Math.round(km * 10) / 10, kcal: Math.round(WALK_KCAL_PER_KG_KM * weightKg * km) };
+}
+
+/** Schritte als Energieposten (oder null: abgeschaltet, kein Gewicht, nicht über der Basis) */
+export function stepsEnergyItem(steps: number | undefined, p: StepsProfile | undefined, weightKg: number | undefined): TrainingEnergyItem | null {
+  if (!p || p.stepCredit === false || !steps || !weightKg || !p.heightCm) return null;
+  const e = stepsEnergy(steps, p, weightKg);
+  if (e.kcal <= 0) return null;
+  return { id: 'steps', kind: 'steps', label: `Schritte über Alltag (+${e.extraSteps.toLocaleString('de-DE')} ≈ ${e.km.toLocaleString('de-DE')} km)`, kcal: e.kcal, estimated: true };
+}
+
+/** Gewicht an einem Tag: letzte Messung bis dahin, sonst die früheste */
+export function weightAt(measurements: { date: string; weightKg?: number }[], date: string): number | undefined {
+  const w = measurements.filter((m) => m.weightKg != null).sort((a, b) => a.date.localeCompare(b.date));
+  return ([...w].reverse().find((m) => m.date <= date) ?? w[0])?.weightKg;
+}
+
 export interface CreditSettings {
   creditPct: number; // 0–100
   activityIncludesTraining: boolean;
@@ -46,17 +90,21 @@ export interface CreditResult {
 
 /**
  * Anrechenbare Trainingsenergie:
- *  creditable = max(0, Σ Trainings-kcal − bereits im Aktivitätsfaktor enthaltene kcal)
+ *  creditable = max(0, Σ Trainings-kcal − bereits im Aktivitätsfaktor enthaltene kcal) + Schritte über Basis
  *  credited   = creditable · Quote
+ * (Schritte sind schon um die Alltags-Basis bereinigt und werden nicht nochmals gekürzt.)
  */
 export function creditTrainingEnergy(items: TrainingEnergyItem[], s: CreditSettings): CreditResult {
   if (!(s.creditPct >= 0 && s.creditPct <= 100)) throw new ValidationError('Anrechnungsquote muss zwischen 0 und 100 % liegen.');
-  const raw = items.reduce((a, i) => a + Math.max(0, i.kcal), 0);
-  const included = s.activityIncludesTraining && raw > 0 ? Math.max(0, s.includedTrainingKcal) : 0;
-  const creditable = Math.max(0, raw - included);
+  const sum = (list: TrainingEnergyItem[]) => list.reduce((a, i) => a + Math.max(0, i.kcal), 0);
+  const training = sum(items.filter((i) => i.kind !== 'steps'));
+  const steps = sum(items.filter((i) => i.kind === 'steps'));
+  const raw = training + steps;
+  const included = s.activityIncludesTraining && training > 0 ? Math.max(0, s.includedTrainingKcal) : 0;
+  const creditable = Math.max(0, training - included) + steps;
   return {
     rawKcal: Math.round(raw),
-    alreadyIncludedKcal: Math.round(Math.min(raw, included)),
+    alreadyIncludedKcal: Math.round(Math.min(training, included)),
     creditableKcal: Math.round(creditable),
     creditedKcal: Math.round((creditable * s.creditPct) / 100),
   };

@@ -38,6 +38,10 @@ export interface Profile {
   includedTrainingKcal: number;
   /** Anrechnungsquote 0–100 % */
   trainingCreditPct: number;
+  /** Schritte über der Alltags-Basis anrechnen (Standard: an) */
+  stepCredit?: boolean;
+  /** Eigene Alltags-Basis in Schritten (sonst nach Aktivitätsniveau) */
+  stepBaseline?: number;
   createdAt: string;
   updatedAt: string;
 }

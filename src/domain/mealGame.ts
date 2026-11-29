@@ -1,6 +1,6 @@
 // Punktlandungen je Mahlzeit über die gesamte Historie – gleiche Regeln wie im Tagebuch.
 import type { CardioSession, DiaryEntry, GoalVersion, Profile, Workout } from './types';
-import { creditTrainingEnergy, goalForDate, trainingEnergyItems } from './balance';
+import { creditTrainingEnergy, goalForDate, stepsEnergyItem, trainingEnergyItems, weightAt, type StepsProfile } from './balance';
 import { effectiveSplit, mealTargets } from './nutrition';
 
 export interface MealDayHits {
@@ -17,7 +17,10 @@ export interface MealHitInput {
   goals: GoalVersion[];
   workouts: Workout[];
   cardio: CardioSession[];
-  profile?: Pick<Profile, 'trainingCreditPct' | 'activityIncludesTraining' | 'includedTrainingKcal'>;
+  profile?: Pick<Profile, 'trainingCreditPct' | 'activityIncludesTraining' | 'includedTrainingKcal'> & Partial<StepsProfile>;
+  /** für die Schritt-Anrechnung */
+  recovery?: { date: string; steps?: number }[];
+  measurements?: { date: string; weightKg?: number }[];
   mealIds: string[];
   split: Record<string, number> | undefined;
 }
@@ -38,7 +41,9 @@ export function mealHitsByDay(i: MealHitInput): Map<string, MealDayHits> {
     if (!goal) continue;
     let credited = 0;
     try {
-      credited = creditTrainingEnergy(trainingEnergyItems(workouts.get(date) ?? [], cardio.get(date) ?? []), {
+      const p = i.profile;
+      const step = p?.activityLevel && p.heightCm ? stepsEnergyItem(i.recovery?.find((r) => r.date === date)?.steps, p as StepsProfile, weightAt(i.measurements ?? [], date)) : null;
+      credited = creditTrainingEnergy([...trainingEnergyItems(workouts.get(date) ?? [], cardio.get(date) ?? []), ...(step ? [step] : [])], {
         creditPct: i.profile?.trainingCreditPct ?? 0,
         activityIncludesTraining: i.profile?.activityIncludesTraining ?? false,
         includedTrainingKcal: i.profile?.includedTrainingKcal ?? 0,
