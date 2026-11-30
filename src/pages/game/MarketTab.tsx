@@ -5,7 +5,8 @@ import { sfx } from '@/audio/sfx';
 import { buyArmor, buyItem, buyWeapon, equip, equipArmorSet, equipToHero, extraPrices } from '@/data/arena';
 import { denare, SHOP, XP_PER_DENAR, type ShopItem } from '@/domain/rpg';
 import { inventory, itemById } from '@/domain/equipment';
-import { WEAPON_ARTS, WEAPONS, isBuyable, minRankForQuality, weaponPrice, weaponStats, type WeaponArt } from '@/domain/weapons';
+import { WEAPON_ARTS, WEAPONS, isBuyable, minRankForQuality, weaponPrice, type WeaponArt } from '@/domain/weapons';
+import { itemFixedText } from '@/domain/combat';
 import { ARMOR_CLASS_LABEL, ARMOR_CLASS_MIN_RANK, ARMOR_SETS, ARMOR_SLOTS, armorItemId, armorPrice, bonusText, setBonuses, type ArmorClass } from '@/domain/armor';
 import { gearExtra } from '@/domain/gear';
 import { RANKS } from '@/domain/gamification';
@@ -216,7 +217,6 @@ function WeaponShop({ game, balance }: { game: GameState; balance: number }) {
           const def = itemById(w.id)!;
           const have = owned.has(w.id);
           const open = rank >= minRankForQuality(w.q);
-          const st = weaponStats(w);
           return (
             <li key={w.id} className="flex items-center gap-3 py-2" data-testid={`shop-weapon-${w.id}`}>
               <ItemIcon item={def} rarity={have ? 'common' : null} locked={!have && !open} size={46} animate={false} />
@@ -225,8 +225,7 @@ function WeaponShop({ game, balance }: { game: GameState; balance: number }) {
                 <div className="text-[11px] text-muted">
                   Stufe {ROM[w.q]}
                   {w.twoHanded && ' · Zweihand'}
-                  {st.atk != null && ` · Angriff +${st.atk}`}
-                  {st.def != null && ` · Abwehr +${st.def}`}
+                  {itemFixedText(w.id).map((t) => ` · ${t}`)}
                 </div>
                 {!open && <div className="text-[11px] text-warn">ab Rang {RANKS[minRankForQuality(w.q) - 1]?.name}</div>}
               </div>

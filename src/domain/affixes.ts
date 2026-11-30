@@ -56,21 +56,30 @@ export interface Affix {
   roll: number;
 }
 
-/** Ab Werk: fest je Teil (alle Helden gleich) */
-export function defaultAffix(id: string): Affix {
-  return { stat: AFFIXES[Math.floor(hash(`${id}#affix`) * AFFIXES.length)]!.id, roll: hash(`${id}#roll`) };
+/** Zweihänder haben zwei variable Eigenschaften (Ausgleich für die fehlende Nebenhand), alles andere eine */
+export const affixSlots = (id: string) => (weaponById(id)?.twoHanded ? 2 : 1);
+
+/** Ab Werk: fest je Teil (alle Helden gleich); die zweite Eigenschaft eines Zweihänders ist nie dieselbe wie die erste */
+export function defaultAffix(id: string, slot = 0): Affix {
+  const first = AFFIXES[Math.floor(hash(`${id}#affix`) * AFFIXES.length)]!.id;
+  if (slot === 0) return { stat: first, roll: hash(`${id}#roll`) };
+  const rest = AFFIXES.filter((a) => a.id !== first);
+  return { stat: rest[Math.floor(hash(`${id}#affix2`) * rest.length)]!.id, roll: hash(`${id}#roll2`) };
 }
 
-/** Aktuelle Eigenschaft: zuletzt umgeschmiedet, sonst ab Werk; Zerlegen setzt zurück */
-export function affixOf(id: string, forgeLog: ForgeEvent[] = []): Affix {
+/** Aktuelle Eigenschaft eines Platzes: zuletzt umgeschmiedet, sonst ab Werk; Zerlegen setzt zurück */
+export function affixOf(id: string, forgeLog: ForgeEvent[] = [], slot = 0): Affix {
   let cur: Affix | null = null;
   for (const e of forgeLog) {
     if (e.id !== id) continue;
-    if (e.k === 'reforge') cur = { stat: e.stat, roll: e.roll };
+    if (e.k === 'reforge' && (e.slot ?? 0) === slot) cur = { stat: e.stat, roll: e.roll };
     else if (e.k === 'dismantle') cur = null;
   }
-  return cur ?? defaultAffix(id);
+  return cur ?? defaultAffix(id, slot);
 }
+
+/** Alle variablen Eigenschaften eines Teils */
+export const affixesOf = (id: string, forgeLog: ForgeEvent[] = []) => Array.from({ length: affixSlots(id) }, (_, i) => affixOf(id, forgeLog, i));
 
 /** Wert in Prozent (gerundet auf 0,1) */
 export function affixValue(stat: AffixStat, tier: number, roll: number): number {
@@ -88,8 +97,7 @@ export function affixMods(ids: (string | null | undefined)[], forgeLog: ForgeEve
   const out: Mods = {};
   for (const id of ids) {
     if (!id) continue;
-    const a = affixOf(id, forgeLog);
-    out[a.stat] = Math.round(((out[a.stat] ?? 0) + affixValue(a.stat, itemTier(id), a.roll) / 100) * 1000) / 1000;
+    for (const a of affixesOf(id, forgeLog)) out[a.stat] = Math.round(((out[a.stat] ?? 0) + affixValue(a.stat, itemTier(id), a.roll) / 100) * 1000) / 1000;
   }
   return out;
 }

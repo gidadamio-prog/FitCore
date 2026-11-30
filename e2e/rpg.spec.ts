@@ -36,7 +36,7 @@ test('RPG: Held erschaffen, Feldzug, Teilen-Link, Rivale per Link, Rangliste, Ma
   await sheet.getByTestId('slot-main').click();
   const inv = page.getByTestId('inventory');
   await expect(inv.getByTestId('inv-waffe-schwert-00')).toContainText('angelegt');
-  await expect(inv.getByTestId('inv-waffe-schwert-00')).toContainText('Schwert I · Angriff +5');
+  await expect(inv.getByTestId('inv-waffe-schwert-00')).toContainText('Schwert I · Angriff +8 · Krit-Schaden +8 %');
   await page.getByTestId('inventory-locked').locator('summary').click();
   await expect(page.getByTestId('inv-waffe-dolch-00')).toContainText('Markt');
   await expect(page.getByTestId('inv-waffe-streitaxt-00')).toContainText('Zweihand');
@@ -72,7 +72,7 @@ test('RPG: Held erschaffen, Feldzug, Teilen-Link, Rivale per Link, Rangliste, Ma
   await page.getByTestId('open-regions').click();
   const regions = page.getByRole('dialog', { name: 'Regionen und Bosse' });
   await expect(regions.getByTestId('boss-name')).toHaveText('Vercingetorix');
-  await expect(regions.getByTestId('boss-hp')).toContainText('235 / 235 LP'); // Bosse nur im direkten Kampf
+  await expect(regions.getByTestId('boss-hp')).toContainText('302 / 302 LP'); // Bosse nur im direkten Kampf
   await expect(regions.getByTestId('province-current')).toHaveCount(1);
   await expect(regions.getByTestId('duel')).toBeVisible();
   await page.keyboard.press('Escape');

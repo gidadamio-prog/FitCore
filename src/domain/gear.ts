@@ -42,11 +42,14 @@ export function heroStatsFor(game: GameState, hero: Hero, purchases: string[], l
   const t = heroTalents(hero, game.level.level);
   const b = talentStatBonus(t.talents);
   const aff = affixMods(Object.values(loadout), forgeLog);
+  // feste Zusatzwerte der Teile (Magieresistenz, Blockchance, Art-Eigenschaft der Waffe …) + variable Eigenschaften
+  const extra = { ...aff };
+  for (const [k, v] of Object.entries(base.mods)) extra[k as keyof typeof extra] = (extra[k as keyof typeof extra] ?? 0) + (v ?? 0);
   return {
     atk: Math.round(base.atk * (1 + b.atk + (aff.atk ?? 0))),
     def: Math.round(base.def * (1 + b.def)),
     hp: Math.round(base.hp * (1 + b.hp + (aff.hp ?? 0))),
-    kit: kitFor(t.talents, t.skills, aff, weaponInterval(weaponById(loadout.main))),
+    kit: kitFor(t.talents, t.skills, extra, weaponInterval(weaponById(loadout.main))),
   };
 }
 

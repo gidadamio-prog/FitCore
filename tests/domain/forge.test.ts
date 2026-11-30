@@ -18,11 +18,13 @@ describe('Schmiede', () => {
     expect(upgradeCost(10, true).reliquie).toBe(2);
     expect(MAX_FORGE_LEVEL).toBe(10);
   });
-  it('Werte: +6 % je Stufe auf Angriff und Abwehr', () => {
+  it('Werte: +6 % je Stufe auf alle festen Werte', () => {
     expect(forgeFactor(10)).toBeCloseTo(1.6);
-    expect(itemStats('waffe-schwert-09', 'legendary', 0).atk).toBe(25);
-    expect(itemStats('waffe-schwert-09', 'legendary', 10).atk).toBe(40);
-    expect(itemStats('armor-25-chest', 'epic', 5).def).toBeCloseTo(7 * 1.6 * 1.3, 1);
+    expect(itemStats('waffe-schwert-09', 'legendary', 0).atk).toBe(22);
+    expect(itemStats('waffe-schwert-09', 'legendary', 10).atk).toBe(35);
+    // Schwer-Set Stufe 5 = Güte 19: (2 + 0,33 × 19) × Brust 1,6 × 1,3
+    expect(itemStats('armor-25-chest', 'epic', 5).def).toBeCloseTo((2 + 0.33 * 19) * 1.6 * 1.3, 1);
+    expect(itemStats('waffe-schwert-09', 'legendary', 10).mods!.critDmg).toBeCloseTo((0.08 + 0.015 * 9) * 1.6, 3);
   });
   it('Material: Bestand aus Karte und Zerlegen minus Verbesserungen; Stufe fällt beim Zerlegen weg', () => {
     const world = [fightEv([], { eisen: 2 }), fightEv([], { eisen: 1, silber: 1 })];

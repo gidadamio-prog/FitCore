@@ -349,3 +349,43 @@ Angerechnete Trainings-kcal (siehe Anrechnungsquote) erhöhen auch die Makroziel
   - Chance: Trupp 3 %, Elite 15 %, Truhe 20 %, Boss 70 %. Solange noch keins gefunden ist: Elite/Truhe/Boss mindestens 50 %, Trupp 10 %. Nichts doppelt.
   - **Umschmieden** setzt die variable Eigenschaft auf die des Rezepts und würfelt die Höhe neu. Kosten nach Güte: 3 Eisen / 3 Eisen + 1 Silber / 2 Silber + 1 Gold / 3 Gold.
 - **Gegner-Soll:** Der Referenz-Held trägt typische Eigenschaften (Mittel aller Eigenschaften, 7 Teile). Das Gegner-Leben je Region ist so bemessen, dass ein typischer Ausbau mit Fähigkeiten eine Elite in rund 60 % der Kämpfe schlägt (Stützstellen in `SKILL_EDGE`). Bosse brauchen weiter ~5 Belagerungstage.
+
+## Ausrüstungswerte überarbeitet, Zweihand-Bonus (1.39.0)
+- **Rüstungs-Güte:** Alle Sets liegen auf einer gemeinsamen Skala, die Werte wachsen dadurch gleichmäßig statt in Klassensprüngen (vorher Stoff 2 → Leder 4 → Schwer 7 → Boss 10, innerhalb einer Klasse alle gleich).
+  - Stoff I–X = Güte 0–9, Leder 7–16, Schwer 14–23. Boss-Sets nach der Region ihres Bosses (Region × 2 + 5), Küche nach Vorbild.
+  - **Verteidigung je Teil** = (2 + 0,33 × Güte) × Platzgewicht (Brust 1,6, Beine 1,2, Kopf 1, Hände/Füße 0,8). Pro Stufe +17 % oder weniger.
+- **Zweiter fester Rüstungswert je Klasse:**
+  - Stoff: Magieresistenz (0,6 + 0,08 × Güte) % × Gewicht
+  - Leder: Ausweichen (0,25 + 0,03 × Güte) % × Gewicht
+  - Schwer, Boss, Küche: Leben (2 × Verteidigung)
+- **Grundleben des Helden:** 80 + 10 je Rechenstufe (vorher 60), als Ausgleich für Stoff und Leder.
+- **Waffenschaden** = (8 + 1,6 × Qualität) × Faktor der Art (vorher 5 + 2,2 × Qualität): Stufe I → II +20 %, danach weniger.
+- **Art-Eigenschaft je Waffe** (wächst mit der Qualität q):
+
+  | Waffe | Eigenschaft | Wert |
+  |---|---|---|
+  | Schwert | Krit-Schaden | 8 + 1,5q % |
+  | Dolch | Krit-Chance | 3 + 0,4q % |
+  | Beil | Panzerbrechen | 8 + q % |
+  | Streitkolben | Betäubungschance | 4 + 0,4q % |
+  | Säbel | Lebensraub | 1,5 + 0,2q % |
+  | Kampffäuste | Angriffstempo | 8 + 0,8q % |
+  | Bogen | Krit-Chance | 5 + 0,6q % |
+  | Streitaxt | Panzerbrechen | 16 + 1,6q % |
+  | Kriegshammer | Betäubungschance | 9 + 0,7q % |
+  | Stangenwaffe | Ausweichen | 4 + 0,4q % |
+  | Schild | Verteidigung + Blockchance | 8 + 0,8q % |
+  | Foliant | Fähigkeitsschaden + Magieresistenz | 10 + 1,5q % / 4 + 0,6q % |
+
+  Boss-Waffen haben je Motiv eine eigene, stärkere Eigenschaft. Die Schmiede steigert auch diese Werte (+6 % je Stufe).
+- **Neue Kampfwerte:**
+  - Panzerbrechen ignoriert diesen Anteil der Gegner-Verteidigung.
+  - Betäubungschance: Ein Waffentreffer betäubt 0,8 s (löst auch Richturteil aus).
+  - Blockchance: Ein geblockter Treffer verliert 60 %.
+- **Zweihänder** als Ausgleich für die fehlende Nebenhand:
+  - Schaden ×1,33–1,53 (Boss ×1,65–1,7)
+  - kräftigere Art-Eigenschaft
+  - fester Zweihand-Bonus +15 % Fähigkeitsschaden
+  - **zwei variable Eigenschaften**, nie dieselbe doppelt, einzeln umschmiedbar
+  - Wirkung (typischer Ausbau, Elite am Soll): Schwert + Schild ~60 %, Stangenwaffe/Kampffäuste ~70–80 %. Dafür fehlen Schild-Verteidigung und Blocken.
+- Das Gegner-Soll rechnet mit der üblichen Ausrüstung der Region auf derselben Skala (Schwert + Schild, Rüstung an der unteren Kante des Beutefensters). Die Stützstellen `SKILL_EDGE` sind neu bemessen (Elite am Soll ~60 %).

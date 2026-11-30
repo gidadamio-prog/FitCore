@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, Dumbbell, Salad, Check, Scissors, Eye, EyeOff, Palette, Backpack } from 'lucide-react';
-import { WEAPONS, artById, isBuyable, minRankForQuality, weaponById, weaponStats } from '@/domain/weapons';
+import { WEAPONS, artById, isBuyable, minRankForQuality, weaponById } from '@/domain/weapons';
+import { itemFixedText } from '@/domain/combat';
 import type { Rarity } from '@/domain/equipment';
 import { ArmorColorPicker, LookEditor, useNewLooks } from './LookEditor';
 import { gearExtra } from '@/domain/gear';
@@ -459,13 +460,13 @@ export function LifePathCard() {
 function WeaponLine({ id, rarity }: { id: string; rarity: Rarity | null }) {
   const w = weaponById(id);
   if (!w) return null;
-  const st = weaponStats(w);
   const ROM = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
   return (
     <div className="text-[11px] text-muted" data-testid={`weapon-line-${id}`}>
       <span style={{ color: rarity ? RARITY_COLOR[rarity] : undefined }}>{w.boss ? 'Boss-Waffe' : `${artById(w.art)?.label} ${ROM[w.q]}`}</span>
-      {st.atk != null && <> · Angriff +{st.atk}</>}
-      {st.def != null && <> · Abwehr +{st.def}</>}
+      {itemFixedText(id).map((t) => (
+        <span key={t}> · {t}</span>
+      ))}
     </div>
   );
 }

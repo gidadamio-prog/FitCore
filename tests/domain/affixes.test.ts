@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { AFFIXES, affixMods, affixOf, affixText, affixValue, defaultAffix, itemTier, knownRecipes, recipeId, reforgeCost, rollRecipe, typicalAffixes } from '@/domain/affixes';
+import { AFFIXES, affixMods, affixOf, affixSlots, affixesOf, affixText, affixValue, defaultAffix, itemTier, knownRecipes, recipeId, reforgeCost, rollRecipe, typicalAffixes } from '@/domain/affixes';
 import { forgeLevels, matBalance, type ForgeEvent } from '@/domain/forge';
 import { armorItemId } from '@/domain/armor';
-import { itemStats } from '@/domain/combat';
+import { itemFixedText, itemStats } from '@/domain/combat';
 import { weaponById, weaponInterval } from '@/domain/weapons';
 import type { WorldEvent } from '@/domain/world';
 
@@ -10,15 +10,42 @@ const sword = 'waffe-schwert-00';
 const chest = armorItemId(0, 'chest');
 
 describe('Ausrüstung: 2 feste + 1 variable Eigenschaft', () => {
-  it('feste Werte: Rüstung Verteidigung + Leben, Waffe Schaden + Tempo, Schild Verteidigung + Leben', () => {
-    const a = itemStats(chest, 'common');
-    expect(a.def).toBeGreaterThan(0);
-    expect(a.hp).toBe(Math.round(2 * a.def!));
+  it('feste Werte: Rüstung Verteidigung + Klassenwert, Waffe Schaden + Art-Eigenschaft + Tempo, Schild Verteidigung + Block', () => {
+    const cloth = itemStats(chest, 'common');
+    expect(cloth.def).toBeGreaterThan(0);
+    expect(cloth.mods!.res).toBeGreaterThan(0);
+    expect(cloth.hp).toBeUndefined();
+    const leather = itemStats(armorItemId(10, 'chest'), 'common');
+    expect(leather.mods!.dodge).toBeGreaterThan(0);
+    const heavy = itemStats(armorItemId(20, 'chest'), 'common');
+    expect(heavy.hp).toBe(Math.round(2 * heavy.def!));
     expect(itemStats(sword, 'common').atk).toBeGreaterThan(0);
+    expect(itemStats(sword, 'common').mods!.critDmg).toBeGreaterThan(0);
+    expect(itemStats('waffe-dolch-00', 'common').mods!.crit).toBeGreaterThan(0);
+    expect(itemStats('waffe-kolben-00', 'common').mods!.stun).toBeGreaterThan(0);
     expect(weaponInterval(weaponById(sword))).toBe(1.4);
     expect(weaponInterval(weaponById('waffe-dolch-00'))).toBeLessThan(weaponInterval(weaponById('waffe-kriegshammer-00')));
     const sh = itemStats('waffe-schild-00', 'common');
-    expect(sh.hp).toBe(sh.def);
+    expect(sh.def).toBeGreaterThan(0);
+    expect(sh.mods!.block).toBeGreaterThan(0);
+    expect(itemFixedText(sword)).toEqual(['Angriff +8', 'Krit-Schaden +8 %', 'Tempo 1,4 s']);
+  });
+  it('Rüstungs-Güte steigt gleichmäßig über alle Klassen (keine Klassensprünge)', () => {
+    const defs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((t) => itemStats(armorItemId(t, 'chest'), 'common').def!);
+    for (let i = 1; i < defs.length; i++) expect(defs[i]! / defs[i - 1]!).toBeLessThanOrEqual(1.2);
+    // Leder I liegt bei Stoff VIII, nicht doppelt so hoch
+    expect(itemStats(armorItemId(10, 'chest'), 'common').def! / itemStats(armorItemId(7, 'chest'), 'common').def!).toBeCloseTo(1, 1);
+  });
+  it('Zweihänder: zwei variable Eigenschaften, nie doppelt; Umschmieden je Platz', () => {
+    const axe = 'waffe-streitaxt-00';
+    expect(affixSlots(axe)).toBe(2);
+    expect(affixSlots(sword)).toBe(1);
+    const [a, b] = affixesOf(axe);
+    expect(a!.stat).not.toBe(b!.stat);
+    const log: ForgeEvent[] = [{ k: 'reforge', at: '1', id: axe, stat: 'crit', roll: 0.5, cost: {}, slot: 1 }];
+    expect(affixOf(axe, log, 1).stat).toBe('crit');
+    expect(affixOf(axe, log, 0)).toEqual(defaultAffix(axe, 0));
+    expect(Object.keys(affixMods([axe], log)).length).toBe(a!.stat === 'crit' ? 1 : 2);
   });
   it('variable Eigenschaft: fest ab Werk, Höhe nach Güte und Wurf (±20 %)', () => {
     expect(defaultAffix(sword)).toEqual(defaultAffix(sword));
