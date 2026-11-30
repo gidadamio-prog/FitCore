@@ -24,7 +24,7 @@ export const matText = (m: Mats | undefined) =>
 export type ForgeEvent =
   | { k: 'upgrade'; at: string; id: string; to: number; cost: Mats }
   | { k: 'dismantle'; at: string; id: string; gain: Mats }
-  | { k: 'reforge'; at: string; id: string; stat: AffixStat; roll: number; cost: Mats };
+  | { k: 'reforge'; at: string; id: string; stat: AffixStat; roll: number; cost: Mats; /** Platz der Eigenschaft (Zweihänder: 0 oder 1) */ slot?: number };
 
 export const MAX_FORGE_LEVEL = 10;
 /** +6 % auf Angriff und Abwehr je Stufe (+10 = +60 %) */

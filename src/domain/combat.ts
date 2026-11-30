@@ -1,12 +1,12 @@
 // Kampfwerte und Kampfsimulation auf der Weltkarte. Stärke kommt aus Heldenstufe und Ausrüstung –
 // Schaden am Boss entsteht nur im direkten Kampf (Belagerung über mehrere Tage).
-import { ARMOR_SETS, parseArmorId, statClass, type ArmorClass, type ArmorSlot } from './armor';
+import { armorFixed, parseArmorId, type ArmorClass, type ArmorSet, type ArmorSlot } from './armor';
 import type { Rarity, SlotId } from './equipment';
-import { WEAPON_WINDOWS, weaponById, weaponStats } from './weapons';
+import { WEAPON_WINDOWS, weaponById, weaponInterval, weaponStats } from './weapons';
 import { typicalAffixes } from './affixes';
 import { forgeFactor } from './forge';
 import { REGIONS, regionIndex, type NodeType } from './world';
-import { BASE_INTERVAL, kitFor, skillById, talentPoints, talentStatBonus, typicalBonus, typicalBuild, type KeystoneId, type Kit, type SkillId, type TalentClassId } from './talents';
+import { BASE_INTERVAL, MOD_LABEL, kitFor, skillById, talentPoints, talentStatBonus, typicalBonus, typicalBuild, type KeystoneId, type Kit, type Mods, type SkillId, type TalentClassId } from './talents';
 
 export interface Stats {
   atk: number;
@@ -26,43 +26,70 @@ export const statLevel = (level: number) => 1 + (Math.max(1, level) - 1) * STAT_
 export const ARMOR_DEF: Record<ArmorClass, number> = { stoff: 2, leder: 4, schwer: 7, boss: 10, kueche: 4 };
 export const SLOT_WEIGHT: Record<ArmorSlot, number> = { head: 1, chest: 1.6, hands: 0.8, legs: 1.2, feet: 0.8 };
 
-const round1 = (x: number) => Math.round(x * 10) / 10;
 
-/** Feste Werte eines einzelnen Teils: Rüstung Verteidigung + Leben, Waffe Schaden (+ Tempo, siehe weaponInterval), Schild Verteidigung + Leben, Foliant Angriff + Verteidigung */
-export function itemStats(id: string, rarity: Rarity | null, level = 0): Partial<Stats> {
+/** Feste Werte eines einzelnen Teils (je Schmiedestufe +6 %): Rüstung Verteidigung + Klassenwert (Stoff Magieresistenz, Leder Ausweichen, sonst Leben); Waffe Schaden + Art-Eigenschaft (+ Tempo); Schild Verteidigung + Blockchance; Foliant Fähigkeitsschaden + Magieresistenz */
+export function itemStats(id: string, rarity: Rarity | null, level = 0): Partial<Stats> & { mods?: Mods } {
   const f = forgeFactor(level);
   const a = parseArmorId(id);
   if (a) {
-    const def = round1(ARMOR_DEF[statClass(a.set)] * SLOT_WEIGHT[a.slot] * f);
-    return { def, hp: Math.round(2 * def) };
+    const { def, hp, mods } = armorFixed(a.set, SLOT_WEIGHT[a.slot], f);
+    return { def, ...(hp != null ? { hp } : {}), ...(mods ? { mods } : {}) };
   }
   const w = weaponById(id);
   if (!w || !rarity) return {};
   const st = weaponStats(w);
-  const def = st.def != null ? Math.round(st.def * f) : undefined;
+  // Art-Eigenschaft wächst mit der Schmiede, der Zweihand-Bonus ist fest
+  const all: Mods = {};
+  for (const [k, v] of Object.entries(st.mods ?? {})) all[k as keyof Mods] = Math.round(v * f * 10000) / 10000;
+  for (const [k, v] of Object.entries(st.bonus ?? {})) all[k as keyof Mods] = Math.round(((all[k as keyof Mods] ?? 0) + v) * 10000) / 10000;
+  const mods = Object.keys(all).length ? all : undefined;
   return {
     ...(st.atk != null ? { atk: Math.round(st.atk * f) } : {}),
-    ...(def != null ? { def } : {}),
-    ...(w.art === 'schild' && def != null ? { hp: def } : {}),
+    ...(st.def != null ? { def: Math.round(st.def * f) } : {}),
+    ...(mods ? { mods } : {}),
   };
 }
 
-/** Heldenwerte aus Stufe und getragener Ausrüstung (`worn` = Item-ID → getragene Seltenheit). */
-export function heroStats(heroLevel: number, loadout: Partial<Record<SlotId, string | null>>, worn: (id: string) => Rarity | null, levels: (id: string) => number = () => 0): Stats {
+/** Feste Werte als Text, z. B. ['Angriff +12', 'Krit-Schaden +11 %', 'Tempo 1,4 s'] */
+export function itemFixedText(id: string, rarity: Rarity | null = 'common', level = 0): string[] {
+  const st = itemStats(id, rarity ?? 'common', level);
+  const out: string[] = [];
+  if (st.atk != null) out.push(`Angriff +${st.atk}`);
+  if (st.def != null) out.push(`Verteidigung +${st.def}`);
+  if (st.hp != null) out.push(`Leben +${st.hp}`);
+  const w = weaponById(id);
+  const bonus = w ? weaponStats(w).bonus ?? {} : {};
+  const pctText = (v: number) => (Math.round(v * 1000) / 10).toLocaleString('de-DE');
+  for (const [k, v] of Object.entries(st.mods ?? {})) {
+    const own = v - (bonus[k as keyof typeof bonus] ?? 0);
+    if (own > 0.00001) out.push(`${MOD_LABEL[k as keyof Mods]} +${pctText(own)} %`);
+  }
+  if (w && w.slot === 'main') out.push(`Tempo ${weaponInterval(w).toLocaleString('de-DE')} s`);
+  for (const [k, v] of Object.entries(bonus)) if (v) out.push(`Zweihand: ${MOD_LABEL[k as keyof Mods]} +${pctText(v)} %`);
+  return out;
+}
+
+/** Heldenwerte aus Stufe und getragener Ausrüstung (`worn` = Item-ID → getragene Seltenheit); `mods` = feste Zusatzwerte der Teile */
+export function heroStats(heroLevel: number, loadout: Partial<Record<SlotId, string | null>>, worn: (id: string) => Rarity | null, levels: (id: string) => number = () => 0): Stats & { mods: Mods } {
   const level = statLevel(heroLevel);
   let atk = 6 + 1.6 * level;
   let def = 0.6 * level;
-  let hp = 60 + 10 * level;
+  let hp = HERO_HP.base + HERO_HP.perLevel * level;
+  const mods: Mods = {};
   for (const id of Object.values(loadout)) {
     if (!id) continue;
     const s = itemStats(id, worn(id), levels(id));
     atk += s.atk ?? 0;
     def += s.def ?? 0;
     hp += s.hp ?? 0;
+    for (const [k, v] of Object.entries(s.mods ?? {})) mods[k as keyof Mods] = (mods[k as keyof Mods] ?? 0) + (v ?? 0);
   }
   if (!loadout.main) atk += 2; // Fäuste
-  return { atk: Math.round(atk), def: Math.round(def), hp: Math.round(hp) };
+  return { atk: Math.round(atk), def: Math.round(def), hp: Math.round(hp), mods };
 }
+
+/** Grundleben des Helden */
+export const HERO_HP = { base: 80, perLevel: 10 } as const;
 
 export const power = (s: Stats) => Math.round(s.atk * 2 + s.def * 1.5 + s.hp / 5);
 
@@ -73,8 +100,30 @@ export const KAMPFGEIST = 0.15;
 // Gegner
 // ---------------------------------------------------------------------------
 
-/** Güte der üblichen Ausrüstung einer Region (0–3) */
+/** Güte der üblichen Ausrüstung einer Region (0–3, für variable Eigenschaften) */
 const refTier = (regionIdx: number) => (regionIdx < 3 ? 0 : regionIdx < 6 ? 1 : regionIdx < 9 ? 2 : 3);
+/** Übliche Rüstung je Region: untere Kante des Beutefensters (Güte auf der gemeinsamen Skala) und Klasse */
+const REF_GRADE = [1, 2, 3, 5, 7, 9, 11, 13, 15, 16, 18, 20];
+const refArmorClass = (regionIdx: number): ArmorClass => (regionIdx < 4 ? 'stoff' : regionIdx < 8 ? 'leder' : 'schwer');
+
+/** Übliche Ausrüstung einer Region: feste Werte (Schwert + Schild + 5 Rüstungsteile) */
+function refGear(regionIdx: number): { atk: number; def: number; hp: number; mods: Mods } {
+  const ri = Math.max(0, Math.min(REGIONS.length - 1, regionIdx));
+  const q = WEAPON_WINDOWS[ri]![0];
+  const cls = refArmorClass(ri);
+  const g = REF_GRADE[ri]!;
+  const fake = { idx: -1, prefix: '', name: '', cls, tier: cls === 'stoff' ? g : cls === 'leder' ? g - 7 : g - 14, head: '', chest: '', hands: '', legs: '', feet: '' } as ArmorSet;
+  let def = 4 + 1.3 * q;
+  let hp = 0;
+  const mods: Mods = { critDmg: 0.08 + 0.015 * q, block: 0.08 + 0.008 * q };
+  for (const w of Object.values(SLOT_WEIGHT)) {
+    const a = armorFixed(fake, w);
+    def += a.def;
+    hp += a.hp ?? 0;
+    for (const [k, v] of Object.entries(a.mods ?? {})) mods[k as keyof Mods] = (mods[k as keyof Mods] ?? 0) + (v ?? 0);
+  }
+  return { atk: 8 + 1.6 * q, def, hp, mods };
+}
 
 /**
  * Referenz-Held einer Region: Mindeststufe + 1, die dort übliche Ausrüstung (mit typischen variablen Eigenschaften) und
@@ -82,18 +131,14 @@ const refTier = (regionIdx: number) => (regionIdx < 3 ? 0 : regionIdx < 6 ? 1 : 
  */
 export function referenceHero(regionIdx: number): Stats {
   const r = REGIONS[Math.max(0, Math.min(REGIONS.length - 1, regionIdx))]!;
-  const cls: ArmorClass = regionIdx < 3 ? 'stoff' : regionIdx < 6 ? 'leder' : regionIdx < 9 ? 'schwer' : 'boss';
-  // übliche Bewaffnung: Einhandwaffe + Schild der unteren Stufe des Beutefensters
-  const q = WEAPON_WINDOWS[Math.max(0, Math.min(WEAPON_WINDOWS.length - 1, regionIdx))]![0];
   const level = statLevel(r.minLevel + 1);
   const t = typicalBonus(talentPoints(r.minLevel + 1));
   const aff = typicalAffixes(refTier(regionIdx));
-  const armor = (Object.keys(SLOT_WEIGHT) as ArmorSlot[]).reduce((a, s) => a + ARMOR_DEF[cls] * SLOT_WEIGHT[s], 0);
-  const shield = 4 + 1.3 * q;
+  const gear = refGear(regionIdx);
   return {
-    atk: Math.round((6 + 1.6 * level + (5 + 2.2 * q)) * (1 + t.atk + (aff.atk ?? 0))),
-    def: Math.round((0.6 * level + armor + shield) * (1 + t.def)),
-    hp: Math.round((60 + 10 * level + 2 * armor + shield) * (1 + t.hp + (aff.hp ?? 0))),
+    atk: Math.round((6 + 1.6 * level + gear.atk) * (1 + t.atk + (aff.atk ?? 0))),
+    def: Math.round((0.6 * level + gear.def) * (1 + t.def)),
+    hp: Math.round((HERO_HP.base + HERO_HP.perLevel * level + gear.hp) * (1 + t.hp + (aff.hp ?? 0))),
   };
 }
 
@@ -106,11 +151,14 @@ export function referenceBuild(regionIdx: number, cls: TalentClassId, k = 1): St
   const b = typicalBuild(cls, level);
   const own = talentStatBonus(b.talents);
   const aff = typicalAffixes(refTier(regionIdx));
+  const gear = refGear(regionIdx).mods;
+  const extra: Mods = { ...aff };
+  for (const [key, v] of Object.entries(gear)) extra[key as keyof Mods] = (extra[key as keyof Mods] ?? 0) + (v ?? 0);
   return {
     atk: Math.round((ref.atk / (1 + t.atk + (aff.atk ?? 0))) * (1 + own.atk + (aff.atk ?? 0)) * k),
     def: Math.round((ref.def / (1 + t.def)) * (1 + own.def) * k),
     hp: Math.round((ref.hp / (1 + t.hp + (aff.hp ?? 0))) * (1 + own.hp + (aff.hp ?? 0)) * k),
-    kit: kitFor(b.talents, b.skills, aff, 1.4),
+    kit: kitFor(b.talents, b.skills, extra, 1.4),
   };
 }
 
@@ -160,17 +208,17 @@ export const SKILL_EDGE = {
   hp: [
     [1, 1],
     [2, 1.05],
-    [8, 1.38],
-    [15, 2.78],
-    [21, 2.86],
-    [28, 2.93],
-    [34, 2.73],
-    [41, 3.07],
-    [47, 2.89],
-    [54, 3.85],
-    [60, 5.19],
-    [67, 4.78],
-    [73, 4.46],
+    [8, 1.54],
+    [15, 2.98],
+    [21, 3.05],
+    [28, 3.37],
+    [34, 3.07],
+    [41, 3.77],
+    [47, 3.61],
+    [54, 4.23],
+    [60, 5.81],
+    [67, 5.53],
+    [73, 5.29],
   ] as [number, number][],
   atk0: 1.05,
   atkPerLevel: 0.012,
@@ -272,7 +320,7 @@ export const SKILL_TIMING: Partial<Record<SkillId, { first: number; cd: number }
   frostnova: { first: 1.5, cd: 6 },
   meteor: { first: 0.5, cd: 18 },
   lebensentzug: { first: 3, cd: 4.5 },
-  hinterhalt: { first: 0.2, cd: 10 },
+  hinterhalt: { first: 0.2, cd: 7 },
   mehrfachschuss: { first: 0.3, cd: 4.5 },
   'gezielter-schuss': { first: 3, cd: 4.5 },
 };
@@ -287,19 +335,19 @@ interface Hit {
 const ACTION: Partial<Record<SkillId, { hits: Hit[]; stun?: number }>> = {
   wuchtschlag: { hits: [{ mul: 2, type: 'phys' }] },
   wirbelwind: { hits: [{ mul: 0.9, type: 'phys' }, { mul: 0.9, type: 'phys' }, { mul: 0.9, type: 'phys' }] },
-  schildschlag: { hits: [{ mul: 1.5, type: 'phys' }], stun: 1.5 },
+  schildschlag: { hits: [{ mul: 1.8, type: 'phys' }], stun: 1.5 },
   feuerball: { hits: [{ mul: 2.2, type: 'magie' }] },
   frostnova: { hits: [{ mul: 1.2, type: 'magie' }], stun: 1.8 },
   meteor: { hits: [{ mul: 2.8, type: 'magie' }] },
-  lebensentzug: { hits: [{ mul: 1.3, type: 'magie', drain: 1 }] },
+  lebensentzug: { hits: [{ mul: 1.3, type: 'magie', drain: 0.6 }] },
   hinterhalt: { hits: [{ mul: 2.5, type: 'phys', forceCrit: true }] },
-  mehrfachschuss: { hits: [{ mul: 0.8, type: 'phys' }, { mul: 0.8, type: 'phys' }, { mul: 0.8, type: 'phys' }] },
+  mehrfachschuss: { hits: [{ mul: 0.9, type: 'phys' }, { mul: 0.9, type: 'phys' }, { mul: 0.9, type: 'phys' }] },
   'gezielter-schuss': { hits: [{ mul: 2.2, type: 'phys', forceCrit: true }] },
 };
 
-/** Gift: je Stapel 22 % Angriff pro Sekunde, 6 s, höchstens 3 Stapel; Seelenfeuer 20 % pro Sekunde */
+/** Gift: je Stapel 22 % Angriff pro Sekunde, 6 s, höchstens 3 Stapel; Seelenfeuer 16 % pro Sekunde */
 export const POISON = { perStack: 0.22, duration: 6, maxStacks: 3 } as const;
-export const SOULFIRE = 0.2;
+export const SOULFIRE = 0.16;
 
 /**
  * Kampf in Sekunden: Der Held schlägt im Takt seiner Waffe (Tempo), Fähigkeiten lösen nach Abklingzeit aus,
@@ -318,7 +366,7 @@ export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string;
   const foeForm = 1 - FORM_SPREAD + 2 * FORM_SPREAD * r();
   const atk = hero.atk * (opts.kampfgeist ? 1 + KAMPFGEIST : 1) * form * (has('kriegsschrei') ? 1.1 : 1);
   const fAtk = foe.atk * foeForm * (has('kriegsschrei') ? 0.8 : 1) * (has('fluch') ? 0.9 : 1);
-  const fDef = foe.def * (has('fluch') ? 0.7 : 1) * (has('falle') ? 0.75 : 1);
+  const fDef = foe.def * (has('fluch') ? 0.7 : 1) * (has('falle') ? 0.75 : 1) * (1 - (kit?.pen ?? 0));
   const fRes = foe.res * (has('fluch') ? 0.7 : 1);
   const skillMul = 1 + (kit?.skill ?? 0);
   const critChance = CRIT.chance + (kit?.crit ?? 0);
@@ -381,6 +429,8 @@ export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string;
     const dd = deal(Math.max(1, mitigate(base * PACE * (0.85 + 0.3 * r()) * factor, h.type)));
     const healed = heal(dd * leech + dd * (h.drain ?? 0));
     blows.push({ t: round2(t), by: 'hero', dmg: dd, type: h.type, heroHp: hHp, foeHp: fHp, ...(crit ? { crit } : {}), ...(label ? { skill: label } : {}), ...(isReaction ? { reaction: true } : {}), ...(healed > 0 ? { heal: healed } : {}) });
+    // Betäubung durch Waffentreffer (Streitkolben, Kriegshammer …)
+    if (!from && (kit?.stun ?? 0) > 0 && t >= stunUntil && r() < kit!.stun) stun(0.8);
     if (has('giftklinge')) {
       poison = Math.min(POISON.maxStacks, poison + 1);
       poisonUntil = t + POISON.duration;
@@ -393,7 +443,7 @@ export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string;
       strike(hit, id, skillById(id)!.name, true);
     };
     if (from && !isReaction && h.type === 'phys') react('nachsetzen', { mul: 1, type: 'phys' });
-    if (!isReaction && has('fluch')) react('fluchbrand', { mul: 0.4, type: 'magie' });
+    if (!isReaction && has('fluch')) react('fluchbrand', { mul: 0.3, type: 'magie' });
     if (crit && h.type === 'magie' && from !== 'kettenblitz') react('kettenblitz', { mul: 1.2, type: 'magie' });
     if (crit && from !== 'doppelschuss') react('doppelschuss', { mul: 0.9, type: 'phys' });
     if (poison >= POISON.maxStacks && t < poisonUntil && canReact('toxische-explosion')) {
@@ -450,7 +500,7 @@ export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string;
       // Gift: halbe Magieresistenz
       const pois = poison > 0 && t < poisonUntil ? poison * POISON.perStack * atk * PACE * skillMul * (1 - fRes / 2) : 0;
       if (t >= poisonUntil) poison = 0;
-      const soul = (has('seelenfeuer') ? mitigate(SOULFIRE * atk * PACE * skillMul, 'magie') : 0) + (has('fluch') ? mitigate(0.06 * atk * PACE * skillMul, 'magie') : 0) + (has('falle') ? 0.1 * atk * PACE * skillMul : 0);
+      const soul = (has('seelenfeuer') ? mitigate(SOULFIRE * atk * PACE * skillMul, 'magie') : 0) + (has('fluch') ? mitigate(0.1 * atk * PACE * skillMul, 'magie') : 0) + (has('falle') ? 0.15 * atk * PACE * skillMul : 0);
       if (pois + soul > 0) {
         const dd = deal(pois + soul);
         const healed = has('seelenfeuer') ? heal(soul * 0.5) : 0;
@@ -466,11 +516,12 @@ export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string;
       continue;
     }
     const raw = fAtk * PACE * (foe.interval / BASE_INTERVAL) * (0.85 + 0.3 * r());
-    let e = Math.max(1, Math.round(foe.type === 'magie' ? raw * (1 - hRes) : raw * Math.max(0.2, 1 - (0.5 * hero.def) / Math.max(1, fAtk))));
+    const blocked = (kit?.block ?? 0) > 0 && r() < kit!.block;
+    let e = Math.max(1, Math.round((foe.type === 'magie' ? raw * (1 - hRes) : raw * Math.max(0.2, 1 - (0.5 * hero.def) / Math.max(1, fAtk))) * (blocked ? 0.4 : 1)));
     const absorbed = Math.min(shield, e);
     shield -= absorbed;
     const taken = e - absorbed;
-    let label2: string | undefined = absorbed > 0 ? 'Göttlicher Schild' : undefined;
+    let label2: string | undefined = absorbed > 0 ? 'Göttlicher Schild' : blocked ? 'Geblockt' : undefined;
     if (hHp - taken <= 0 && ks('unbeugsam') && !standUsed) {
       standUsed = true;
       e = hHp - 1 + absorbed;
@@ -508,6 +559,12 @@ export const BOSS_STAGES = [
 ] as const;
 
 /** Welche Etappen ein Angriff erreicht hat (Rest-LP vorher → nachher, jeweils Anteil 0–1) */
+/** Checkpoint-Heilung: Der Boss erholt sich bis zum nächsten Checkpoint über seinem Restleben (40 %, 75 %, sonst voll) */
+export function healToCheckpoint(hpLeft: number, hpMax: number): number {
+  for (const at of [0.4, 0.75, 1]) if (hpLeft <= Math.ceil(hpMax * at)) return Math.max(hpLeft, Math.ceil(hpMax * at));
+  return hpMax;
+}
+
 export function stagesCrossed(before: number, after: number): (typeof BOSS_STAGES)[number][] {
   return BOSS_STAGES.filter((s) => before > s.at && after <= s.at);
 }
@@ -550,4 +607,4 @@ export function analyseDefeat(i: { hero: Stats; regionIdx: number; level: number
   return { ratio, recommended: ref, tips: tips.slice(0, 4) };
 }
 
-export { ARMOR_SETS };
+export { ARMOR_SETS } from './armor';

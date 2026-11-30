@@ -112,6 +112,8 @@ export interface GameInput {
 export interface DayFacts {
   date: string;
   logged: boolean;
+  /** irgendein Eintrag an dem Tag (Essen, Wasser, Training, Gewicht, Erholung, Schritte) */
+  active: boolean;
   meals: number;
   kcal: number;
   protein: number;
@@ -144,7 +146,7 @@ export interface DayFacts {
   newExercises: number;
 }
 
-export const emptyDayFacts = (date: string): DayFacts => ({ date, logged: false, meals: 0, kcal: 0, protein: 0, proteinHit: false, caloriesHit: false, waterHit: false, fruit: 0, fruitHit: false, weighIn: false, recovery: false, workouts: 0, cardioMin: 0, cardioSessions: 0, volume: 0, mobilitySets: 0, mealHits: 0, perfectDay: false, prs: 0, kcalTarget: null, proteinTarget: null, steps: 0, stepsHit: false, sleepHours: null, earlyWorkout: false, newExercises: 0 });
+export const emptyDayFacts = (date: string): DayFacts => ({ date, logged: false, active: false, meals: 0, kcal: 0, protein: 0, proteinHit: false, caloriesHit: false, waterHit: false, fruit: 0, fruitHit: false, weighIn: false, recovery: false, workouts: 0, cardioMin: 0, cardioSessions: 0, volume: 0, mobilitySets: 0, mealHits: 0, perfectDay: false, prs: 0, kcalTarget: null, proteinTarget: null, steps: 0, stepsHit: false, sleepHours: null, earlyWorkout: false, newExercises: 0 });
 
 const MOBILITY_EQUIP = new Set(['five', 'Dr. Wolff', 'DAVID', 'Sensopro', 'Arke']);
 
@@ -162,6 +164,7 @@ export function dayFacts(i: GameInput): Map<string, DayFacts> {
   for (const e of i.entries) {
     const f = get(e.date);
     f.logged = true;
+    f.active = true;
     f.kcal += e.nutrients.kcal ?? 0;
     f.protein += e.nutrients.protein ?? 0;
     const s = mealsByDay.get(e.date) ?? new Set();
@@ -186,15 +189,22 @@ export function dayFacts(i: GameInput): Map<string, DayFacts> {
     }
   }
   const waterByDay = new Map<string, number>();
-  for (const w of i.water) waterByDay.set(w.date, (waterByDay.get(w.date) ?? 0) + w.ml);
+  for (const w of i.water) {
+    waterByDay.set(w.date, (waterByDay.get(w.date) ?? 0) + w.ml);
+    if (w.ml > 0) get(w.date).active = true;
+  }
   for (const [d, ml] of waterByDay) if (ml >= i.waterGoalMl) get(d).waterHit = true;
   for (const [d, v] of fruitByDay(i.entries, i.recovery)) {
     const f = get(d);
     f.fruit = v.total;
     f.fruitHit = v.total >= Math.max(1, i.fruitGoal ?? 1);
   }
-  for (const m of i.measurements) if (m.weightKg != null) get(m.date).weighIn = true;
+  for (const m of i.measurements) {
+    get(m.date).active = true;
+    if (m.weightKg != null) get(m.date).weighIn = true;
+  }
   for (const r of i.recovery) {
+    get(r.date).active = true;
     if (r.sleepHours != null || r.sleepQuality != null || r.energy != null || r.soreness != null) get(r.date).recovery = true;
     if (r.sleepHours != null) get(r.date).sleepHours = r.sleepHours;
     if (r.steps != null && r.steps > 0) {
@@ -207,6 +217,7 @@ export function dayFacts(i: GameInput): Map<string, DayFacts> {
   const seenExercises = new Set<string>();
   for (const w of [...i.workouts].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) {
     const f = get(w.date);
+    f.active = true;
     f.workouts++;
     if (new Date(w.startedAt).getHours() < 9) f.earlyWorkout = true;
     for (const e of w.exercises) {
@@ -222,6 +233,7 @@ export function dayFacts(i: GameInput): Map<string, DayFacts> {
   }
   for (const c of i.cardio) {
     const f = get(c.date);
+    f.active = true;
     f.cardioMin += c.durationMin;
     if (c.durationMin >= 20) f.cardioSessions++;
   }
@@ -521,7 +533,9 @@ export interface GameState {
 }
 
 /** Aktionspunkte je EP-Ereignis */
-const AP_BY_XP: Partial<Record<XpKey, number>> = { logged: 1, workout: 2, cardio: 1, steps: 1, daily: 1, quest: 1, questAll: 2 };
+const AP_BY_XP: Partial<Record<XpKey, number>> = { workout: 2, cardio: 1, steps: 1, daily: 1, quest: 1, questAll: 2 };
+/** Erster Eintrag des Tages – egal welcher (Essen, Wasser, Training, Gewicht, Schritte, Schlaf …) */
+export const AP_ACTIVE_DAY = 2;
 
 /** Feldzug aus der Weltkarte: eroberte Hauptstädte und der nächste Boss mit seinen Belagerungs-Lebenspunkten */
 function worldCampaign(w: WorldState): CampaignState {
@@ -578,6 +592,7 @@ export function computeGame(i: GameInput): GameState {
   }
   for (const f of facts.values()) {
     if (f.date > i.today) continue;
+    if (f.active) apByDay.set(f.date, (apByDay.get(f.date) ?? 0) + AP_ACTIVE_DAY);
     if (f.logged) add('logged', 1, f.date);
     if (f.meals >= 3) add('threeMeals', 1, f.date);
     if (f.proteinHit) add('protein', 1, f.date);

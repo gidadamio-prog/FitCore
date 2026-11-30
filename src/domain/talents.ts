@@ -20,9 +20,15 @@ export interface Mods {
   haste?: number;
   /** Abklingzeit der Fähigkeiten −x */
   cdr?: number;
+  /** Panzerbrechen: ignoriert diesen Anteil der Gegner-Verteidigung */
+  pen?: number;
+  /** Betäubungschance je Waffentreffer (0,8 s) */
+  stun?: number;
+  /** Blockchance: geblockte Treffer verlieren 60 % */
+  block?: number;
 }
 export type ModKey = keyof Mods;
-export const MOD_KEYS: ModKey[] = ['atk', 'def', 'hp', 'crit', 'critDmg', 'dodge', 'leech', 'skill', 'res', 'haste', 'cdr'];
+export const MOD_KEYS: ModKey[] = ['atk', 'def', 'hp', 'crit', 'critDmg', 'dodge', 'leech', 'skill', 'res', 'haste', 'cdr', 'pen', 'stun', 'block'];
 export const MOD_LABEL: Record<ModKey, string> = {
   atk: 'Angriff',
   def: 'Verteidigung',
@@ -35,6 +41,9 @@ export const MOD_LABEL: Record<ModKey, string> = {
   res: 'Magieresistenz',
   haste: 'Angriffstempo',
   cdr: 'Abklingzeit',
+  pen: 'Panzerbrechen',
+  stun: 'Betäubungschance',
+  block: 'Blockchance',
 };
 
 export function modsText(m: Mods) {
@@ -123,7 +132,7 @@ export const SKILLS: Skill[] = [
   { id: 'nachsetzen', name: 'Nachsetzen', cls: 'krieger', tier: 'r', type: 'phys', text: 'Reaktion: Nach jeder physischen Fähigkeit folgt ein Hieb mit 100 % (1 s Sperre).' },
   { id: 'kriegsschrei', name: 'Kriegsschrei', cls: 'krieger', tier: 2, text: 'Kampfbeginn: Gegner-Angriff −20 %, dein Angriff +10 %.' },
   { id: 'wirbelwind', name: 'Wirbelwind', cls: 'krieger', tier: 3, type: 'phys', text: 'Alle 5 s drei Hiebe mit je 90 % physischem Schaden.' },
-  { id: 'schildschlag', name: 'Schildschlag', cls: 'paladin', tier: 1, type: 'phys', text: 'Alle 4,5 s 150 % physischer Schaden – der Gegner ist 1,5 s betäubt.' },
+  { id: 'schildschlag', name: 'Schildschlag', cls: 'paladin', tier: 1, type: 'phys', text: 'Alle 4,5 s 180 % physischer Schaden – der Gegner ist 1,5 s betäubt.' },
   { id: 'richturteil', name: 'Richturteil', cls: 'paladin', tier: 'r', type: 'magie', text: 'Reaktion: Wird der Gegner betäubt oder erstarrt, trifft ihn heiliges Licht mit 180 % magisch (1 s Sperre).' },
   { id: 'heiliges-licht', name: 'Heiliges Licht', cls: 'paladin', tier: 2, type: 'magie', text: 'Einmal pro Kampf unter 40 % Leben: heilt 35 % deiner Lebenspunkte und trifft den Gegner mit 120 % magisch.' },
   { id: 'goettlicher-schild', name: 'Göttlicher Schild', cls: 'paladin', tier: 3, text: 'Kampfbeginn: Schild über 40 % deiner Lebenspunkte, der Schaden schluckt – solange er hält, +10 % Schaden.' },
@@ -131,17 +140,17 @@ export const SKILLS: Skill[] = [
   { id: 'kettenblitz', name: 'Kettenblitz', cls: 'magier', tier: 'r', type: 'magie', text: 'Reaktion: Nach jedem kritischen magischen Treffer springt ein Blitz mit 120 % magisch über (1 s Sperre).' },
   { id: 'frostnova', name: 'Frostnova', cls: 'magier', tier: 2, type: 'magie', text: 'Ab 1,5 s, dann alle 6 s: 120 % magisch, der Gegner erstarrt 1,8 s.' },
   { id: 'meteor', name: 'Meteor', cls: 'magier', tier: 3, type: 'magie', text: 'Eröffnung, dann alle 18 s: 280 % magischer Schaden.' },
-  { id: 'fluch', name: 'Fluch der Schwäche', cls: 'hexer', tier: 1, text: 'Kampfbeginn: Gegner-Verteidigung und -Magieresistenz −30 %, Gegner-Angriff −10 %; der Fluch frisst jede Sekunde 6 % deines Angriffs (magisch).' },
-  { id: 'fluchbrand', name: 'Fluchbrand', cls: 'hexer', tier: 'r', type: 'magie', text: 'Reaktion: Triffst du einen verfluchten Gegner, brennt der Fluch mit 40 % magisch nach (1 s Sperre).' },
-  { id: 'lebensentzug', name: 'Lebensentzug', cls: 'hexer', tier: 2, type: 'magie', text: 'Alle 4,5 s 130 % magischer Schaden – du heilst dich um den vollen Betrag.' },
-  { id: 'seelenfeuer', name: 'Seelenfeuer', cls: 'hexer', tier: 3, type: 'magie', text: 'Jede Sekunde brennt die Seele des Gegners: 20 % deines Angriffs magisch, die Hälfte heilt dich.' },
-  { id: 'hinterhalt', name: 'Hinterhalt', cls: 'assassine', tier: 1, type: 'phys', text: 'Eröffnung, dann alle 10 s: sicher kritisch mit 250 % physischem Schaden.' },
+  { id: 'fluch', name: 'Fluch der Schwäche', cls: 'hexer', tier: 1, text: 'Kampfbeginn: Gegner-Verteidigung und -Magieresistenz −30 %, Gegner-Angriff −10 %; der Fluch frisst jede Sekunde 10 % deines Angriffs (magisch).' },
+  { id: 'fluchbrand', name: 'Fluchbrand', cls: 'hexer', tier: 'r', type: 'magie', text: 'Reaktion: Triffst du einen verfluchten Gegner, brennt der Fluch mit 30 % magisch nach (1 s Sperre).' },
+  { id: 'lebensentzug', name: 'Lebensentzug', cls: 'hexer', tier: 2, type: 'magie', text: 'Alle 4,5 s 130 % magischer Schaden – du heilst dich um 60 % davon.' },
+  { id: 'seelenfeuer', name: 'Seelenfeuer', cls: 'hexer', tier: 3, type: 'magie', text: 'Jede Sekunde brennt die Seele des Gegners: 16 % deines Angriffs magisch, die Hälfte heilt dich.' },
+  { id: 'hinterhalt', name: 'Hinterhalt', cls: 'assassine', tier: 1, type: 'phys', text: 'Eröffnung, dann alle 7 s: sicher kritisch mit 250 % physischem Schaden.' },
   { id: 'toxische-explosion', name: 'Toxische Explosion', cls: 'assassine', tier: 'r', type: 'magie', text: 'Reaktion: Liegt Gift mit 3 Stapeln auf dem Gegner, explodiert es – der ganze restliche Giftschaden ×1,5 sofort (1 s Sperre).' },
   { id: 'giftklinge', name: 'Giftklinge', cls: 'assassine', tier: 2, text: 'Jeder Treffer vergiftet für 6 s (bis 3 Stapel): je Stapel 22 % deines Angriffs pro Sekunde (halbe Magieresistenz).' },
   { id: 'schattenschritt', name: 'Schattenschritt', cls: 'assassine', tier: 3, text: 'Jedem 3. Angriff weichst du sicher aus, dazu +10 % Ausweichen.' },
-  { id: 'mehrfachschuss', name: 'Mehrfachschuss', cls: 'waldlaeufer', tier: 1, type: 'phys', text: 'Eröffnung, dann alle 4,5 s: drei Pfeile mit je 80 % physischem Schaden.' },
+  { id: 'mehrfachschuss', name: 'Mehrfachschuss', cls: 'waldlaeufer', tier: 1, type: 'phys', text: 'Eröffnung, dann alle 4,5 s: drei Pfeile mit je 90 % physischem Schaden.' },
   { id: 'doppelschuss', name: 'Doppelschuss', cls: 'waldlaeufer', tier: 'r', type: 'phys', text: 'Reaktion: Nach jedem kritischen Treffer ein zweiter Pfeil mit 90 % (1 s Sperre).' },
-  { id: 'falle', name: 'Fallensteller', cls: 'waldlaeufer', tier: 2, text: 'Der Gegner tritt in eine Falle: erster Angriff 2 s später, Verteidigung −25 %, er blutet jede Sekunde mit 10 % deines Angriffs.' },
+  { id: 'falle', name: 'Fallensteller', cls: 'waldlaeufer', tier: 2, text: 'Der Gegner tritt in eine Falle: erster Angriff 2 s später, Verteidigung −25 %, er blutet jede Sekunde mit 15 % deines Angriffs.' },
   { id: 'gezielter-schuss', name: 'Gezielter Schuss', cls: 'waldlaeufer', tier: 3, type: 'phys', text: 'Alle 4,5 s ein sicherer kritischer Treffer mit 220 % physischem Schaden.' },
 ];
 export const skillById = (id: string) => SKILLS.find((s) => s.id === id);
@@ -455,6 +464,9 @@ export interface Kit {
   res: number;
   haste: number;
   cdr: number;
+  pen: number;
+  stun: number;
+  block: number;
   /** Sekunden zwischen zwei Waffenangriffen (ohne Tempo-Bonus) */
   interval: number;
   skills: SkillId[];
@@ -476,6 +488,9 @@ export function kitFor(talents: readonly string[], skills: readonly SkillId[], e
     res: Math.min(0.75, g('res')),
     haste: Math.min(0.5, g('haste')),
     cdr: Math.min(0.4, g('cdr')),
+    pen: Math.min(0.6, g('pen')),
+    stun: Math.min(0.4, g('stun')),
+    block: Math.min(0.5, g('block')),
     interval,
     skills: [...skills],
     keystones: activeKeystones(talents),

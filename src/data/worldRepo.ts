@@ -3,7 +3,7 @@ import { getSettings, setSetting } from './profileRepo';
 import { today } from '@/domain/dates';
 import type { GameState } from '@/domain/gamification';
 import { hash, lootSets, rollLoot } from '@/domain/armor';
-import { analyseDefeat, foeFor, simulateFight, stagesCrossed, type FightAnalysis, type FightResult, type Foe, type Stats } from '@/domain/combat';
+import { healToCheckpoint, analyseDefeat, foeFor, simulateFight, stagesCrossed, type FightAnalysis, type FightResult, type Foe, type Stats } from '@/domain/combat';
 import { gearGaps, heroStatsFor, trainedToday } from '@/domain/gear';
 import { badgeTiers, bossOfRegionId } from '@/domain/equipment';
 import { pickWeapon, weaponLootIds } from '@/domain/weapons';
@@ -92,6 +92,11 @@ export interface FightOutcome {
   analysis?: FightAnalysis;
   /** gefundenes Schmiede-Rezept */
   recipe?: string;
+  /** Belagerung: Zeitstempel (für den Rückzug) und Heilung nach einem Fall des Helden */
+  siegeAt?: string;
+  healed?: number;
+  /** Rückzug ausgeführt (für die Anzeige) */
+  retreat?: { apBack: number; hpAfter: number; hpMax: number };
 }
 
 /** Besitz nach Zerlegen (zerlegte Teile können wieder fallen) */
@@ -212,8 +217,46 @@ export async function siege(nodeId: string, game: GameState): Promise<FightOutco
   for (const st of stages) mats = addMats(mats, st.at < 0.5 ? { silber: 1, gold: 1 } : { silber: 1 });
   denare = Math.round(denare);
   const recipe = killed ? rollRecipe(`${nodeId}|${at}`, 'boss', knownRecipes(log)) : undefined;
-  await append(log, { k: 'siege', at, date: d, node: nodeId, ap: AP_COST.siege, dmg: result.dealt, killed, loot, denare, mats, ...(recipe ? { recipe } : {}) }, loot);
+  // Held gefallen: der Boss erholt sich bis zum nächsten Checkpoint (Etappen sichern den Fortschritt)
+  const fell = !killed && result.heroHpEnd <= 0;
+  const heal = fell ? healToCheckpoint(result.foeHpEnd, foe.hp) - result.foeHpEnd : 0;
+  await append(log, { k: 'siege', at, date: d, node: nodeId, ap: AP_COST.siege, dmg: result.dealt, killed, loot, denare, mats, hpBefore: left, hpMax: foe.hp, ...(heal > 0 ? { heal } : {}), ...(recipe ? { recipe } : {}) }, loot);
   // Analyse auch bei Belagerungen, die deutlich unter dem möglichen Tagesschaden blieben
   const weak = !killed && result.dealt < Math.ceil(foe.hp * 0.25) * 0.6;
-  return { foe, hero, result, loot, denare, mats, kampfgeist: kg, regionName: r.name, bossHpMax: foe.hp, killed, stages: stages.map((st) => `${st.name} (${Math.round(st.at * 100)} %)`), analysis: weak ? analysis(game, s, ri, hero, kg, result.form) : undefined, recipe };
+  return { foe, hero, result, loot, denare, mats, kampfgeist: kg, regionName: r.name, bossHpMax: foe.hp, killed, stages: stages.map((st) => `${st.name} (${Math.round(st.at * 100)} %)`), analysis: weak ? analysis(game, s, ri, hero, kg, result.form) : undefined, recipe, siegeAt: at, ...(heal > 0 ? { healed: heal } : {}) };
+}
+
+/**
+ * Rückzug mitten in der Belagerung: Die AP gibt es zurück, der Boss erholt sich bis zum nächsten Checkpoint über dem
+ * Stand beim Rückzug. Etappen, die vor dem Rückzug erreicht wurden, behalten ihre Belohnung; alles andere aus diesem
+ * Angriff entfällt. Danach darf man heute noch einmal angreifen.
+ */
+export async function retreatSiege(siegeAt: string, dealtSoFar: number): Promise<{ apBack: number; hpAfter: number; hpMax: number }> {
+  const s = await getSettings();
+  const log = s.worldLog;
+  const e = log.find((x) => x.k === 'siege' && x.at === siegeAt);
+  if (!e || e.k !== 'siege') throw new Error('Diese Belagerung gibt es nicht.');
+  if (e.killed) throw new Error('Der Boss ist schon gefallen.');
+  if (log.some((x) => x.k === 'retreat' && x.ref === siegeAt)) throw new Error('Du hast dich schon zurückgezogen.');
+  if (e.date !== today()) throw new Error('Rückzug geht nur am selben Tag.');
+  const hpMax = e.hpMax ?? 0;
+  const hpBefore = e.hpBefore ?? 0;
+  if (!hpMax) throw new Error('Für diese Belagerung ist kein Rückzug möglich.');
+  const cut = Math.max(0, Math.min(e.dmg, Math.round(dealtSoFar)));
+  const hpCut = hpBefore - cut;
+  const hpAfter = healToCheckpoint(hpCut, hpMax);
+  const dmgBack = e.dmg - (e.heal ?? 0) - (hpBefore - hpAfter);
+  // Belohnung nur für Etappen, die vor dem Rückzug erreicht wurden
+  const n = nodeById(e.node)!;
+  const ri = regionIndex(n.region!);
+  const kept = stagesCrossed(hpBefore / hpMax, hpCut / hpMax);
+  let keepMats: Mats = {};
+  for (const st of kept) keepMats = addMats(keepMats, st.at < 0.5 ? { silber: 1, gold: 1 } : { silber: 1 });
+  const keepDenare = kept.length * (40 + ri * 15);
+  const at = new Date().toISOString();
+  await setSetting('worldLog', [
+    ...log,
+    { k: 'retreat', at, date: today(), node: e.node, ap: -e.ap, loot: [], denare: keepDenare - e.denare, mats: addMats(keepMats, e.mats ?? {}, -1), ref: siegeAt, dmgBack },
+  ]);
+  return { apBack: e.ap, hpAfter, hpMax };
 }

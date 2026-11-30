@@ -150,6 +150,52 @@ export function nextCookSet(c: CookingProgress): { set: ArmorSet; recipes: numbe
   const k = COOK_SETS.find((x) => !(c.recipes >= x.recipes && c.uses >= x.uses));
   return k ? { set: ARMOR_SETS[k.idx]!, recipes: k.recipes, uses: k.uses, earned } : null;
 }
+/**
+ * Güte eines Sets auf einer gemeinsamen Skala 0–27, damit die Werte gleichmäßig wachsen statt in Klassensprüngen:
+ * Stoff 0–9, Leder 7–16, Schwer 14–23 (überlappend wie die Beutefenster). Boss-Sets nach der Region ihres Bosses
+ * (Region × 2 + 5), Küchen-Sets nach Vorbild-Klasse und Stufe.
+ */
+const BOSS_SET_GRADE: Record<number, number> = { 33: 15, 32: 17, 31: 19, 35: 20, 30: 25, 34: 27 };
+export function armorGrade(set: ArmorSet): number {
+  if (set.cls === 'stoff') return set.tier;
+  if (set.cls === 'leder') return 7 + set.tier;
+  if (set.cls === 'schwer') return 14 + set.tier;
+  if (set.cls === 'boss') return BOSS_SET_GRADE[set.idx] ?? 20;
+  return ({ stoff: 0, leder: 7, schwer: 14, boss: 18, kueche: 7 } as Record<ArmorClass, number>)[set.like ?? 'leder'] + 3 + 3 * set.tier;
+}
+
+/** Zweiter fester Wert je Rüstungsklasse: Stoff Magieresistenz, Leder Ausweichen, Boss gemischt (siehe BOSS_MIX), sonst Leben */
+export const ARMOR_SECOND: Record<ArmorClass, 'res' | 'dodge' | 'hp'> = { stoff: 'res', leder: 'dodge', schwer: 'hp', boss: 'hp', kueche: 'hp' };
+
+/** Ganzer Klassenwert je Platzgewicht und Güte (Anteil): Stoff/Leder nutzen ihn voll, Boss-Rüstungen zur Hälfte */
+const SECOND_VALUE: Record<'res' | 'dodge' | 'critDmg' | 'skill' | 'leech' | 'block', (g: number) => number> = {
+  res: (g) => 0.006 + 0.0008 * g,
+  dodge: (g) => 0.0025 + 0.0003 * g,
+  critDmg: (g) => 0.012 + 0.0012 * g,
+  skill: (g) => 0.01 + 0.001 * g,
+  leech: (g) => 0.002 + 0.0002 * g,
+  block: (g) => 0.004 + 0.0004 * g,
+};
+/**
+ * Boss-Rüstungen sind Mischrüstungen: 50 % Leben + 50 % eines eigenen Werts je Set
+ * (Großkönig Magieresistenz, Löwenkönig Krit-Schaden, Pharao Fähigkeitsschaden, Numider Ausweichen, Usurpator Lebensraub, Grenzwächter Blocken).
+ */
+export const BOSS_MIX: Record<number, keyof typeof SECOND_VALUE> = { 30: 'res', 31: 'critDmg', 32: 'skill', 33: 'dodge', 34: 'leech', 35: 'block' };
+
+/** Feste Werte eines Rüstungsteils (Gewicht = Anteil des Platzes, Brust 1,6 … Hände/Füße 0,8) */
+export function armorFixed(set: ArmorSet, weight: number, factor = 1): { def: number; hp?: number; mods?: Partial<Record<keyof typeof SECOND_VALUE, number>> } {
+  const g = armorGrade(set);
+  const def = Math.round((2 + 0.33 * g) * weight * factor * 10) / 10;
+  const r4 = (x: number) => Math.round(x * 10000) / 10000;
+  if (set.cls === 'boss') {
+    const mix = BOSS_MIX[set.idx] ?? 'res';
+    return { def, hp: Math.round(def), mods: { [mix]: r4(SECOND_VALUE[mix](g) * weight * factor * 0.5) } };
+  }
+  const second = ARMOR_SECOND[set.cls];
+  if (second === 'res' || second === 'dodge') return { def, mods: { [second]: r4(SECOND_VALUE[second](g) * weight * factor) } };
+  return { def, hp: Math.round(2 * def) };
+}
+
 /** Feldzug-Bosse schenken ein Set (Boss-Sets gibt es nur so) */
 export const BOSS_SETS: Record<string, number> = {
   gallia: 15, germania: 17, britannia: 16, hispania: 26, dacia: 22, africa: 33, aegyptus: 32,

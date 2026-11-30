@@ -152,3 +152,27 @@ describe('Kampf: Tagesform, Etappen, Analyse', () => {
     expect(c.tips[0]!.to).toBe('/held?tab=talente');
   });
 });
+
+describe('Belagerung: Checkpoints', () => {
+  it('Heilung bis zum nächsten Checkpoint: 40 %, 75 %, sonst voll', async () => {
+    const { healToCheckpoint } = await import('@/domain/combat');
+    expect(healToCheckpoint(900, 1000)).toBe(1000);
+    expect(healToCheckpoint(700, 1000)).toBe(750);
+    expect(healToCheckpoint(750, 1000)).toBe(750);
+    expect(healToCheckpoint(300, 1000)).toBe(400);
+  });
+  it('Fall des Helden und Rückzug werden im Weltlog nachgespielt', () => {
+    const node = capitalOf('arverner');
+    const base = [init(node, [])];
+    const fell = replayWorld([...base, { k: 'siege', at: 'a', date: '2026-11-30', node, ap: 3, dmg: 300, killed: false, loot: [], denare: 0, heal: 50, hpBefore: 1000, hpMax: 1000 }]);
+    expect(fell.bossDmg.get('arverner')).toBe(250);
+    const back = replayWorld([
+      ...base,
+      { k: 'siege', at: 'a', date: '2026-11-30', node, ap: 3, dmg: 200, killed: false, loot: [], denare: 0, hpBefore: 1000, hpMax: 1000 },
+      { k: 'retreat', at: 'b', date: '2026-11-30', node, ap: -3, loot: [], denare: 0, ref: 'a', dmgBack: 200 },
+    ]);
+    expect(back.bossDmg.get('arverner')).toBe(0);
+    expect(back.lastSiege.has('arverner')).toBe(false);
+    expect(back.spentByDate.get('2026-11-30')).toBe(0);
+  });
+});

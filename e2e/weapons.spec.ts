@@ -17,7 +17,7 @@ test('AK-115 Waffen: Start-Waffen an der Figur, Inventar mit Werten und Freischa
 
   // Inventar: Werte, gesperrte Waffen mit Weg zur Freischaltung, Boss-Waffe
   await sheet.getByTestId('slot-main').click();
-  await expect(page.getByTestId('weapon-line-waffe-schwert-00')).toContainText('Schwert I · Angriff +5');
+  await expect(page.getByTestId('weapon-line-waffe-schwert-00')).toContainText('Schwert I · Angriff +8 · Krit-Schaden +8 %');
   await page.getByTestId('inventory-locked').locator('summary').click();
   await expect(page.getByTestId('inv-waffe-schwert-09')).toContainText('Beute ab');
   await expect(page.getByTestId('inv-waffe-boss-08')).toContainText('Beute von');

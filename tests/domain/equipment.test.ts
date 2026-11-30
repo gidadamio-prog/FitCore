@@ -31,7 +31,11 @@ describe('Katalog', () => {
     const atk = WEAPONS.filter((w) => w.art === 'schwert').map((w) => weaponStats(w).atk!);
     for (let k = 1; k < atk.length; k++) expect(atk[k]).toBeGreaterThan(atk[k - 1]!);
     expect(weaponStats(weaponById(W('streitaxt', 0))!).atk).toBeGreaterThan(weaponStats(weaponById(W('schwert', 0))!).atk!);
-    expect(weaponStats(weaponById(W('buch', 0))!)).toMatchObject({ atk: expect.any(Number), def: expect.any(Number) });
+    expect(weaponStats(weaponById(W('buch', 0))!).mods).toMatchObject({ skill: expect.any(Number), res: expect.any(Number) });
+    // gleichmäßige Stufen: von I auf II höchstens +25 %, danach weniger
+    for (let k = 1; k < atk.length; k++) expect(atk[k]! / atk[k - 1]!).toBeLessThanOrEqual(1.25);
+    // Zweihänder: stärker und mit kräftigerer Art-Eigenschaft
+    expect(weaponStats(weaponById(W('streitaxt', 0))!).mods!.pen!).toBeGreaterThan(weaponStats(weaponById(W('axt', 0))!).mods!.pen!);
   });
   it('jede Klasse startet mit Stufe-I-Waffen; Gladiator mit Zweihand-Speer ohne Nebenhand', () => {
     for (const c of ['legionar', 'cursor', 'strategos'] as const) expect(Object.keys(defaultLoadout(c))).toHaveLength(6);

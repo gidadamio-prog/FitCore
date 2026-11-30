@@ -49,12 +49,11 @@ test('Bilanz mit Aktionspunkten nach Training und nach abgeschlossener Mahlzeit'
   await page.getByTestId('add-done').click();
   await expect(page.getByTestId('meal-breakfast')).toContainText('Haferbrei');
   await page.getByTestId('meal-close-breakfast').click();
-  await expect(battle).toBeVisible();
-  await expect(page.getByTestId('battle-result')).toContainText('Frühstück abgeschlossen');
-  await expect(page.getByTestId('battle-ap')).toHaveText('+1 Aktionspunkte'); // Tag protokolliert
-  await page.getByTestId('battle-result').getByRole('button', { name: 'Zur Karte' }).click();
-  await expect(page.getByTestId('world-map')).toBeVisible();
-  await expect(page.getByTestId('ap')).toContainText('8'); // 5 Start + 2 Training + 1 Protokoll
-  await page.goBack();
+  // Der Tag war schon aktiv (Gewicht beim Einrichten) → keine weiteren AP, nur eine kurze Meldung
+  await expect(page.getByText('Frühstück abgeschlossen')).toBeVisible();
+  await expect(battle).toHaveCount(0);
   await expect(page.getByTestId('meal-closed-breakfast')).toBeVisible();
+  await page.goto('/#/karte');
+  await expect(page.getByTestId('world-map')).toBeVisible();
+  await expect(page.getByTestId('ap')).toContainText(/\b9\/15/); // 5 Start + 2 erster Eintrag + 2 Training
 });

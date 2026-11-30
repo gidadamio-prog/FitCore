@@ -6,7 +6,7 @@ import { gearExtra } from '@/domain/gear';
 import { MAX_FORGE_LEVEL, canAfford, dismantleGain, effectiveLists, dismantled, forgeLevels, matBalance, upgradeCost, type Mats } from '@/domain/forge';
 import { isEarnedOnly, parseArmorId } from '@/domain/armor';
 import { weaponById } from '@/domain/weapons';
-import { affixOf, itemTier, knownRecipes, recipeId, reforgeCost, type AffixStat } from '@/domain/affixes';
+import { affixOf, affixSlots, affixesOf, itemTier, knownRecipes, recipeId, reforgeCost, type AffixStat } from '@/domain/affixes';
 import { hash } from '@/domain/armor';
 
 /** Einzigartige Teile (Boss-Waffen und Boss-Rüstung) brauchen ab +6 Reliquien und lassen sich nicht zerlegen. */
@@ -51,15 +51,18 @@ export async function dismantleItem(id: string, game: GameState): Promise<Mats> 
 }
 
 /** Umschmieden: variable Eigenschaft auf die des Rezepts setzen, Höhe neu würfeln (Material je Güte). */
-export async function reforgeItem(id: string, stat: AffixStat, game: GameState): Promise<{ stat: AffixStat; roll: number }> {
+export async function reforgeItem(id: string, stat: AffixStat, game: GameState, slot = 0): Promise<{ stat: AffixStat; roll: number }> {
   const { s, inv, mats } = await ctx(game);
   if (!inv.find((o) => o.def.id === id)?.worn) throw new Error('Das Teil gehört dir noch nicht.');
   if (!knownRecipes(s.worldLog).includes(recipeId(stat))) throw new Error('Dafür fehlt dir das Rezept.');
+  if (slot < 0 || slot >= affixSlots(id)) throw new Error('Diese Eigenschaft gibt es hier nicht.');
+  const other = affixesOf(id, s.forgeLog).filter((_, i) => i !== slot);
+  if (other.some((a) => a.stat === stat)) throw new Error('Diese Eigenschaft hat das Teil schon – wähle eine andere.');
   const cost = reforgeCost(itemTier(id));
   if (!canAfford(mats, cost)) throw new Error('Dafür fehlt dir noch Material.');
   const at = new Date().toISOString();
-  const before = affixOf(id, s.forgeLog);
-  const roll = Math.round(hash(`${id}|${at}|${before.roll}`) * 1000) / 1000;
-  await setSetting('forgeLog', [...s.forgeLog, { k: 'reforge', at, id, stat, roll, cost }]);
+  const before = affixOf(id, s.forgeLog, slot);
+  const roll = Math.round(hash(`${id}|${at}|${slot}|${before.roll}`) * 1000) / 1000;
+  await setSetting('forgeLog', [...s.forgeLog, { k: 'reforge', at, id, stat, roll, cost, ...(slot ? { slot } : {}) }]);
   return { stat, roll };
 }
