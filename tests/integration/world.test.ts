@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { freshDb } from './helpers';
 import { getSettings, setSetting } from '@/data/profileRepo';
-import { fight, initWorld, openChest, siege, travel } from '@/data/worldRepo';
+import { fight, initWorld, openChest, retreatSiege, siege, travel } from '@/data/worldRepo';
 import { computeGame, type GameInput, type GameState } from '@/domain/gamification';
 import { EXERCISE_LIBRARY } from '@/data/exerciseLibrary';
 import { today } from '@/domain/dates';
@@ -48,7 +48,7 @@ describe('Weltkarte – Aktionen', () => {
     const r1 = await siege(capitalOf('arverner'), g);
     expect(r1.result.dealt).toBeGreaterThan(0);
     g = await game();
-    expect(g.campaign.current.remaining).toBe(g.campaign.current.boss.hp - r1.result.dealt);
+    expect(g.campaign.current.remaining).toBe(g.campaign.current.boss.hp - r1.result.dealt + (r1.healed ?? 0));
     await expect(siege(capitalOf('arverner'), g)).rejects.toThrow(/Heute hast du schon/);
     // Übernahme: alter Feldzug mit Gallia besiegt
     await freshDb();
@@ -67,5 +67,39 @@ describe('Weltkarte – Aktionen', () => {
     g = await game();
     expect(g.world.state.opened.has('arverner-g')).toBe(true);
     expect(g.bonusDenare).toBeGreaterThanOrEqual(c.denare);
+  });
+  it('Rückzug aus der Belagerung: AP zurück, Boss erholt sich bis zum nächsten Checkpoint, heute nochmal angreifen', async () => {
+    await freshDb();
+    await setSetting('hero', { id: 'h', name: 'Max', classId: 'legionar', color: '#a00', createdAt: today() } as never);
+    await setSetting('worldLog', [{ k: 'init', at: '2026-11-01T00:00:00Z', date: today(), pos: capitalOf('arverner'), conquered: [] }]);
+    let g = await game();
+    expect(g.world.ap).toBe(5);
+    const r1 = await siege(capitalOf('arverner'), g);
+    g = await game();
+    expect(g.world.ap).toBe(2);
+    // mitten im Kampf zurückziehen: Schaden < 25 % → Boss erholt sich bis 100 %
+    const back = await retreatSiege(r1.siegeAt!, Math.round(r1.result.dealt / 2));
+    expect(back.apBack).toBe(3);
+    expect(back.hpAfter).toBe(back.hpMax);
+    g = await game();
+    expect(g.world.ap).toBe(5);
+    expect(g.campaign.current.remaining).toBe(g.campaign.current.boss.hp);
+    await expect(retreatSiege(r1.siegeAt!, 1)).rejects.toThrow(/schon zurückgezogen/);
+    // heute noch einmal
+    const r2 = await siege(capitalOf('arverner'), g);
+    expect(r2.result.dealt).toBeGreaterThan(0);
+  });
+  it('Erster Eintrag des Tages bringt 2 AP – egal ob Wasser, Essen oder Gewicht', async () => {
+    await freshDb();
+    await setSetting('hero', { id: 'h', name: 'Max', classId: 'legionar', color: '#a00', createdAt: today() } as never);
+    await setSetting('worldLog', [{ k: 'init', at: '2026-11-01T00:00:00Z', date: today(), pos: capitalOf('arverner'), conquered: [] }]);
+    expect((await game()).world.ap).toBe(5);
+    const water = await game({ water: [{ id: 'w', date: today(), ml: 250, createdAt: today() }] as never });
+    expect(water.world.ap).toBe(7);
+    expect(water.world.apToday).toBe(2);
+    const weight = await game({ measurements: [{ id: 'm', date: today(), weightKg: 80 }] as never });
+    expect(weight.world.ap).toBe(7);
+    const both = await game({ water: [{ id: 'w', date: today(), ml: 250, createdAt: today() }] as never, measurements: [{ id: 'm', date: today(), weightKg: 80 }] as never });
+    expect(both.world.ap).toBe(7);
   });
 });

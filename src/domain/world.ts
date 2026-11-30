@@ -225,7 +225,9 @@ export type WorldEvent =
   | { k: 'move'; at: string; date: string; path: string[]; ap: number }
   | { k: 'fight'; at: string; date: string; node: string; ap: number; won: boolean; loot: string[]; denare: number; mats?: Mats; recipe?: string }
   | { k: 'chest'; at: string; date: string; node: string; ap: number; loot: string[]; denare: number; mats?: Mats; recipe?: string }
-  | { k: 'siege'; at: string; date: string; node: string; ap: number; dmg: number; killed: boolean; loot: string[]; denare: number; mats?: Mats; recipe?: string };
+  | { k: 'siege'; at: string; date: string; node: string; ap: number; dmg: number; killed: boolean; loot: string[]; denare: number; mats?: Mats; recipe?: string; /** Held gefallen: Boss erholt sich bis zum nächsten Checkpoint */ heal?: number; hpBefore?: number; hpMax?: number }
+  /** Rückzug aus einer Belagerung: AP zurück (negativ), Boss erholt sich bis zum nächsten Checkpoint, Belohnungen werden korrigiert */
+  | { k: 'retreat'; at: string; date: string; node: string; ap: number; loot: string[]; denare: number; mats?: Mats; ref: string; dmgBack: number };
 
 export interface WorldState {
   started: boolean;
@@ -290,9 +292,14 @@ export function replayWorld(log: WorldEvent[] | undefined): WorldState {
       if (e.won) s.cleared.add(e.node);
     } else if (e.k === 'chest') {
       s.opened.add(e.node);
+    } else if (e.k === 'retreat') {
+      const r = nodeById(e.node)!.region!;
+      s.bossDmg.set(r, Math.max(0, (s.bossDmg.get(r) ?? 0) - e.dmgBack));
+      // Rückzug zählt nicht als Tagesangriff – mit frischen Kräften darf man heute nochmal
+      if (s.lastSiege.get(r) === e.date) s.lastSiege.delete(r);
     } else {
       const r = nodeById(e.node)!.region!;
-      s.bossDmg.set(r, (s.bossDmg.get(r) ?? 0) + e.dmg);
+      s.bossDmg.set(r, Math.max(0, (s.bossDmg.get(r) ?? 0) + e.dmg - (e.heal ?? 0)));
       s.lastSiege.set(r, e.date);
       if (e.killed && !s.conquered.has(r)) s.conquered.set(r, e.date);
     }
@@ -383,7 +390,7 @@ export const AP_COST = { move: 1, fight: 2, elite: 3, chest: 1, siege: 3 } as co
 
 /** Wofür es AP gibt (für die Hilfe in der App) */
 export const AP_RULES: { label: string; ap: number }[] = [
-  { label: 'Tag protokolliert', ap: 1 },
+  { label: 'Erster Eintrag des Tages (egal was)', ap: 2 },
   { label: 'Krafttraining (je Einheit, max. 2/Tag)', ap: 2 },
   { label: 'Ausdauer ≥ 20 min', ap: 1 },
   { label: 'Schrittziel erreicht', ap: 1 },

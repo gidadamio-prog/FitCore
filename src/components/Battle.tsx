@@ -23,6 +23,7 @@ import { initWorld } from '@/data/worldRepo';
 import { sfx } from '@/audio/sfx';
 import { ChestStage } from './ChestScene';
 import { RecipeFound } from './rpg/RecipeFound';
+import { retreatSiege } from '@/data/worldRepo';
 
 const ACK_KEY = 'apAck';
 
@@ -142,9 +143,10 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
   const o = scene.outcome;
   const blows = o.result.blows;
   const [step, setStep] = useState(reduced ? blows.length : -1);
+  const [retreat, setRetreat] = useState<{ apBack: number; hpAfter: number; hpMax: number } | null>(null);
   const done = step >= blows.length;
   useEffect(() => {
-    if (done) return;
+    if (done || retreat) return;
     const gap = step < 0 ? 900 : Math.max(MIN_GAP_MS, (((blows[step + 1]?.t ?? (blows[step]?.t ?? 0) + 1) - (blows[step]?.t ?? 0)) / SPEED) * 1000);
     const t = setTimeout(() => setStep((s) => s + 1), gap);
     const b = blows[step];
@@ -155,7 +157,7 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
     } else if (b?.by === 'hero' && b.heal) sfx('ap');
     else if (b?.by === 'foe' && b.dmg > 0) sfx('hurt');
     return () => clearTimeout(t);
-  }, [step, done, blows, o.foe.hp]);
+  }, [step, done, retreat, blows, o.foe.hp]);
   const won = o.foe.kind === 'boss' ? !!o.killed : o.result.won;
   useEffect(() => {
     if (!done) return;
@@ -167,7 +169,7 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
     return () => window.clearTimeout(t);
   }, [done, won, o.denare, o.loot]);
   const cur = step >= 0 ? blows[Math.min(step, blows.length - 1)] : undefined;
-  const foeHp = done ? o.result.foeHpEnd : cur ? cur.foeHp : o.result.foeHpStart;
+  const foeHp = retreat ? retreat.hpAfter : done ? o.result.foeHpEnd + (o.healed ?? 0) : cur ? cur.foeHp : o.result.foeHpStart;
   const heroHp = done ? o.result.heroHpEnd : cur ? cur.heroHp : o.hero.hp;
   const maxFoe = o.bossHpMax ?? o.foe.hp;
   const isBoss = o.foe.kind === 'boss';
@@ -197,7 +199,26 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
           <span className="tabular-nums" data-testid="battle-hp">
             {fmt(foeHp)} / {fmt(maxFoe)} LP
           </span>
-          {!done && (
+          {isBoss && o.siegeAt && !o.killed && !done && !retreat && (
+            <button
+              className="rounded-full bg-black/40 px-2 py-0.5 text-white ring-1 ring-white/30"
+              data-testid="siege-retreat"
+              onClick={async () => {
+                const so = o.result.foeHpStart - (cur && step >= 0 ? cur.foeHp : o.result.foeHpStart);
+                try {
+                  const r = await retreatSiege(o.siegeAt!, so);
+                  setRetreat(r);
+                  sfx('ap');
+                } catch (e) {
+                  toast((e as Error).message, 'error');
+                }
+              }}
+            >
+              <Flag className="mr-1 inline h-3 w-3" />
+              Rückzug · AP zurück
+            </button>
+          )}
+          {!done && !retreat && (
             <button className="underline-offset-2 hover:underline" onClick={() => setStep(blows.length)}>
               Überspringen
             </button>
@@ -259,7 +280,22 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
         </div>
       </div>
 
-      {done && (
+      {retreat && (
+        <div className="battle-result absolute inset-x-0 bottom-0 z-20 rounded-t-3xl border-t border-gold/40 bg-card px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 text-fg shadow-2xl" data-testid="battle-retreat">
+          <h2 className="font-brand text-2xl font-bold" data-testid="fight-verdict">
+            Rückzug
+          </h2>
+          <p className="mt-1 text-sm">
+            {retreat.apBack} AP zurück. {o.foe.name} erholt sich bis zum nächsten Checkpoint: <b>{Math.round((retreat.hpAfter / retreat.hpMax) * 100)} %</b> ({fmt(retreat.hpAfter)} / {fmt(retreat.hpMax)} LP).
+          </p>
+          <p className="mt-1 text-xs text-muted">Du kannst heute noch einmal angreifen – trainiere vorher für den Kampfgeist oder verteile Talentpunkte.</p>
+          <Button className="mt-4 w-full" onClick={close}>
+            Zur Karte
+          </Button>
+        </div>
+      )}
+
+      {done && !retreat && (
         <div className="battle-result absolute inset-x-0 bottom-0 z-20 max-h-[82vh] overflow-y-auto rounded-t-3xl border-t border-gold/40 bg-card px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 text-fg shadow-2xl" data-testid="battle-result">
           <h2 className={cn('font-brand text-2xl font-bold', (isBoss ? o.killed : o.result.won) ? 'text-gold' : 'text-fg')} data-testid="fight-verdict">
             {verdict}
@@ -299,6 +335,11 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
               ))}
             </div>
           )}
+          {o.healed ? (
+            <p className="mt-1 text-xs text-danger" data-testid="battle-healed">
+              Dein Held ist gefallen – {o.foe.name} erholt sich bis zum nächsten Checkpoint (+{fmt(o.healed)} LP).
+            </p>
+          ) : null}
           {o.recipe && <RecipeFound id={o.recipe} />}
           {o.consolation && <p className="mt-1 text-xs text-muted" data-testid="battle-consolation">Lehrgeld: Etwas Material und ein Teil der Denare bleiben dir trotz Rückzug.</p>}
           {o.analysis && (

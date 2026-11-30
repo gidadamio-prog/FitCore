@@ -390,3 +390,11 @@ Angerechnete Trainings-kcal (siehe Anrechnungsquote) erhöhen auch die Makroziel
   - **zwei variable Eigenschaften**, nie dieselbe doppelt, einzeln umschmiedbar
   - Wirkung (typischer Ausbau, Elite am Soll): Schwert + Schild ~60 %, Stangenwaffe/Kampffäuste ~70–80 %. Dafür fehlen Schild-Verteidigung und Blocken.
 - Das Gegner-Soll rechnet mit der üblichen Ausrüstung der Region auf derselben Skala (Schwert + Schild, Rüstung an der unteren Kante des Beutefensters). Die Stützstellen `SKILL_EDGE` sind neu bemessen (Elite am Soll ~60 %).
+- **AP für den ersten Eintrag des Tages:** Sobald an einem Tag irgendetwas eingetragen ist, gibt es sofort 2 AP, einmal pro Tag. Das gilt für Essen, Wasser, Training, Ausdauer, Gewicht/Maße, Schlaf/Erholung oder Schritte. Ersetzt „Tag protokolliert“ (1 AP, nur Essen).
+- **Belagerung – Checkpoints:**
+  - **Held fällt:** Der Boss erholt sich bis zum nächsten Checkpoint über seinem Restleben (40 %, 75 %, sonst voll). Die Etappen sichern den Fortschritt.
+  - **Rückzug:** Mitten im Kampf möglich. Die AP gibt es ganz zurück, der Boss erholt sich ebenso bis zum nächsten Checkpoint über dem Stand beim Rückzug.
+    - Etappen, die vor dem Rückzug erreicht wurden, behalten ihre Belohnung. Alle anderen Belohnungen dieses Angriffs entfallen.
+    - Der Tagesangriff ist wieder frei, man kann z. B. erst trainieren und dann neu angreifen.
+    - Bei einem Angriff, der den Boss erlegt, und nur am selben Tag nicht möglich.
+  - Mit dem typischen Ausbau fällt der Held in 10–25 % der Belagerungen.

@@ -559,6 +559,12 @@ export const BOSS_STAGES = [
 ] as const;
 
 /** Welche Etappen ein Angriff erreicht hat (Rest-LP vorher → nachher, jeweils Anteil 0–1) */
+/** Checkpoint-Heilung: Der Boss erholt sich bis zum nächsten Checkpoint über seinem Restleben (40 %, 75 %, sonst voll) */
+export function healToCheckpoint(hpLeft: number, hpMax: number): number {
+  for (const at of [0.4, 0.75, 1]) if (hpLeft <= Math.ceil(hpMax * at)) return Math.max(hpLeft, Math.ceil(hpMax * at));
+  return hpMax;
+}
+
 export function stagesCrossed(before: number, after: number): (typeof BOSS_STAGES)[number][] {
   return BOSS_STAGES.filter((s) => before > s.at && after <= s.at);
 }

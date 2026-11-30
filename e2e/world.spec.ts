@@ -19,7 +19,8 @@ test('AK-111 Weltkarte: Start mit 5 AP, Reisen kostet AP, Gegner blockiert bis b
   await expect(page.locator('[aria-live="polite"] button')).toHaveCount(0, { timeout: 12000 });
   await page.getByRole('button', { name: 'Weltkarte', exact: true }).click();
   const map = page.getByTestId('world-map');
-  await expect(map.getByTestId('ap')).toContainText('5');
+  // 5 Start-AP + 2 für den ersten Eintrag des Tages (Gewicht beim Einrichten)
+  await expect(map.getByTestId('ap')).toContainText(/\b7\/15/);
   await page.waitForTimeout(800);
   await page.screenshot({ path: 'test-results/world-start.png' });
   // Erster Gegnertrupp der Arvernerhöhen ist sichtbar, der Ort dahinter liegt im Nebel
@@ -30,7 +31,7 @@ test('AK-111 Weltkarte: Start mit 5 AP, Reisen kostet AP, Gegner blockiert bis b
   await expect(sheet.getByTestId('foe-stats')).toBeVisible();
   await expect(sheet.getByTestId('loot-table')).toContainText('Rüstung Stoff II–IV');
   await sheet.getByTestId('travel').click();
-  await expect(map.getByTestId('ap')).toContainText('4');
+  await expect(map.getByTestId('ap')).toContainText(/\b6\/15/);
   await map.getByTestId('node-arverner-a').dispatchEvent('click');
   await expect(sheet.getByTestId('win-chance')).toBeVisible();
   await sheet.getByTestId('fight').click();
@@ -40,15 +41,22 @@ test('AK-111 Weltkarte: Start mit 5 AP, Reisen kostet AP, Gegner blockiert bis b
   await expect(battle.getByTestId('fight-verdict')).toHaveText('Sieg!');
   await expect(battle.getByTestId('battle-mats')).toContainText('Eisen'); // Schmiedematerial
   await battle.getByRole('button', { name: 'Weiter' }).click();
-  await expect(map.getByTestId('ap')).toContainText('2');
+  await expect(map.getByTestId('ap')).toContainText(/\b4\/15/);
   // Weg ist frei: Lager aufgedeckt, Reise dorthin
   await map.getByTestId('node-arverner-b').dispatchEvent('click');
   await sheet.getByTestId('travel').click();
-  await expect(map.getByTestId('ap')).toContainText('1');
+  await expect(map.getByTestId('ap')).toContainText(/\b3\/15/);
   // Dorf-Abzweig → Gegner dort blockiert nicht den Rückweg, Truhe dahinter liegt noch im Nebel
   await map.getByTestId('node-arverner-h').dispatchEvent('click');
   await sheet.getByTestId('travel').click();
-  await expect(map.getByTestId('ap')).toContainText('0');
+  await expect(map.getByTestId('ap')).toContainText(/\b2\/15/);
+  // bis auf 0 AP hin und her
+  await map.getByTestId('node-arverner-i').dispatchEvent('click');
+  await sheet.getByTestId('travel').click();
+  await expect(map.getByTestId('ap')).toContainText(/\b1\/15/);
+  await map.getByTestId('node-arverner-h').dispatchEvent('click');
+  await sheet.getByTestId('travel').click();
+  await expect(map.getByTestId('ap')).toContainText(/\b0\/15/);
   await map.getByTestId('node-arverner-i').dispatchEvent('click');
   await expect(sheet.getByTestId('travel')).toBeDisabled();
   await page.keyboard.press('Escape');
