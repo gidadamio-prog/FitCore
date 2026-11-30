@@ -217,7 +217,7 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
             <Bar value={heroHp} max={o.hero.hp} color="bg-accent" label="Deine Lebenspunkte" small />
           </div>
           {blow?.by === 'foe' && (
-            <div key={step} className="dmg-float absolute left-1/2 top-[10%] -translate-x-1/2 whitespace-nowrap text-center font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" data-testid="battle-foe-blow">
+            <div key={`e${step}`} className="dmg-float absolute left-1/2 top-[10%] -translate-x-1/2 whitespace-nowrap text-center font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" data-testid="battle-foe-blow">
               {blow.dodged ? <span className="text-xl text-white">Ausgewichen!</span> : blow.stun ? null : <span className="text-2xl text-danger">−{fmt(blow.dmg)}</span>}
               {blow.skill && <div className="text-xs uppercase tracking-widest text-gold">{blow.skill}</div>}
             </div>
@@ -235,7 +235,7 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
           {blow?.by === 'hero' && blow.dmg > 0 && !blow.kind && <div className="battle-slash pointer-events-none absolute inset-0" aria-hidden />}
           {blow?.by === 'hero' && blow.dmg > 0 && (
             <div
-              key={step}
+              key={`d${step}`}
               className={cn('dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap text-center font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]', blow.kind ? 'text-2xl text-[#b58cff]' : blow.crit ? 'text-4xl text-[#ffcf4a]' : blow.type === 'magie' ? 'text-3xl text-[#8fc2ff]' : 'text-3xl text-gold')}
               data-testid="battle-damage"
             >
@@ -245,12 +245,12 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
             </div>
           )}
           {blow?.by === 'hero' && !blow.dmg && blow.skill && (
-            <div key={step} className="dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap font-brand text-sm font-bold uppercase tracking-widest text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" data-testid="battle-skill">
+            <div key={`sk${step}`} className="dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap font-brand text-sm font-bold uppercase tracking-widest text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" data-testid="battle-skill">
               {blow.skill}
             </div>
           )}
           {blow?.by === 'foe' && (blow.stun || blow.reflect) ? (
-            <div key={`f${step}`} className="dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap text-center font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
+            <div key={`stun${step}`} className="dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap text-center font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
               {blow.stun && <span className="text-xl text-[#8fd3ff]">Betäubt!</span>}
               {blow.reflect ? <span className="text-2xl text-gold">−{fmt(blow.reflect)}</span> : null}
               {blow.reflect ? <div className="text-xs uppercase tracking-widest text-white">Vergeltung</div> : null}
