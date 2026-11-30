@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Map as MapIcon, Swords, Zap, Coins, Flame, Hammer, Flag, ChevronRight, Lightbulb, Sparkles } from 'lucide-react';
-import { BOSS_STAGES, type FightAnalysis } from '@/domain/combat';
+import { BOSS_STAGES, type FightAnalysis, type FightResult } from '@/domain/combat';
+import { SKILL_ICON } from './rpg/talentIcons';
 import { matText } from '@/domain/forge';
 import { Button, cn, fmt } from './ui';
 import { useBattle, type BattleScene as Scene } from '@/stores/battle';
@@ -21,6 +22,7 @@ import { BossFigure, HeroFigure, HeroPortrait, ItemIcon } from './rpg/Visuals';
 import { initWorld } from '@/data/worldRepo';
 import { sfx } from '@/audio/sfx';
 import { ChestStage } from './ChestScene';
+import { RecipeFound } from './rpg/RecipeFound';
 
 const ACK_KEY = 'apAck';
 
@@ -126,7 +128,9 @@ function Summary({ scene }: { scene: Extract<Scene, { kind: 'summary' }> }) {
 // Kampfszene
 // ---------------------------------------------------------------------------
 
-const BEAT_MS = 620;
+/** Zeitraffer: 1 s Kampfzeit = 1/3 s Anzeige; Mindestabstand zwischen zwei Treffern */
+const SPEED = 3;
+const MIN_GAP_MS = 110;
 
 function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
   const close = useBattle((s) => s.close);
@@ -141,7 +145,8 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
   const done = step >= blows.length;
   useEffect(() => {
     if (done) return;
-    const t = setTimeout(() => setStep((s) => s + 1), step < 0 ? 900 : BEAT_MS);
+    const gap = step < 0 ? 900 : Math.max(MIN_GAP_MS, (((blows[step + 1]?.t ?? (blows[step]?.t ?? 0) + 1) - (blows[step]?.t ?? 0)) / SPEED) * 1000);
+    const t = setTimeout(() => setStep((s) => s + 1), gap);
     const b = blows[step];
     if (b?.by === 'hero' && b.dmg > 0) {
       navigator.vibrate?.(30);
@@ -169,6 +174,7 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
   const boss = isBoss ? CAMPAIGN.find((b) => b.name === o.foe.name) : undefined;
   const rewards = useMemo(() => (boss && o.killed ? bossRewards(boss.id, traitAvailable) : []), [boss, o.killed]);
   const blow = !done && cur && step >= 0 ? cur : null;
+  const simT = done ? o.result.duration ?? 0 : cur && step >= 0 ? cur.t ?? 0 : 0;
   const skillsUsed = useMemo(() => {
     const m = new Map<string, number>();
     for (const b of blows) if (b.skill && (b.by === 'hero' || b.skill === 'Unbeugsam' || b.skill === 'Göttlicher Schild')) m.set(b.skill, (m.get(b.skill) ?? 0) + 1);
@@ -197,6 +203,7 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
             </button>
           )}
         </div>
+        <Timeline now={simT} total={o.result.duration ?? 0} skills={o.result.skills ?? []} />
       </div>
 
       <div className="relative z-10 flex flex-1 items-end justify-between px-4 pb-[16vh]">
@@ -210,7 +217,7 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
             <Bar value={heroHp} max={o.hero.hp} color="bg-accent" label="Deine Lebenspunkte" small />
           </div>
           {blow?.by === 'foe' && (
-            <div key={step} className="dmg-float absolute left-1/2 top-[10%] -translate-x-1/2 whitespace-nowrap text-center font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" data-testid="battle-foe-blow">
+            <div key={`e${step}`} className="dmg-float absolute left-1/2 top-[10%] -translate-x-1/2 whitespace-nowrap text-center font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" data-testid="battle-foe-blow">
               {blow.dodged ? <span className="text-xl text-white">Ausgewichen!</span> : blow.stun ? null : <span className="text-2xl text-danger">−{fmt(blow.dmg)}</span>}
               {blow.skill && <div className="text-xs uppercase tracking-widest text-gold">{blow.skill}</div>}
             </div>
@@ -228,8 +235,8 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
           {blow?.by === 'hero' && blow.dmg > 0 && !blow.kind && <div className="battle-slash pointer-events-none absolute inset-0" aria-hidden />}
           {blow?.by === 'hero' && blow.dmg > 0 && (
             <div
-              key={step}
-              className={cn('dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap text-center font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]', blow.kind ? 'text-2xl text-[#b58cff]' : blow.crit ? 'text-4xl text-[#ffcf4a]' : 'text-3xl text-gold')}
+              key={`d${step}`}
+              className={cn('dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap text-center font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]', blow.kind ? 'text-2xl text-[#b58cff]' : blow.crit ? 'text-4xl text-[#ffcf4a]' : blow.type === 'magie' ? 'text-3xl text-[#8fc2ff]' : 'text-3xl text-gold')}
               data-testid="battle-damage"
             >
               −{fmt(blow.dmg)}
@@ -238,12 +245,12 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
             </div>
           )}
           {blow?.by === 'hero' && !blow.dmg && blow.skill && (
-            <div key={step} className="dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap font-brand text-sm font-bold uppercase tracking-widest text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" data-testid="battle-skill">
+            <div key={`sk${step}`} className="dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap font-brand text-sm font-bold uppercase tracking-widest text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" data-testid="battle-skill">
               {blow.skill}
             </div>
           )}
           {blow?.by === 'foe' && (blow.stun || blow.reflect) ? (
-            <div key={`f${step}`} className="dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap text-center font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
+            <div key={`stun${step}`} className="dmg-float absolute left-1/2 top-[8%] -translate-x-1/2 whitespace-nowrap text-center font-brand font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
               {blow.stun && <span className="text-xl text-[#8fd3ff]">Betäubt!</span>}
               {blow.reflect ? <span className="text-2xl text-gold">−{fmt(blow.reflect)}</span> : null}
               {blow.reflect ? <div className="text-xs uppercase tracking-widest text-white">Vergeltung</div> : null}
@@ -292,6 +299,7 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
               ))}
             </div>
           )}
+          {o.recipe && <RecipeFound id={o.recipe} />}
           {o.consolation && <p className="mt-1 text-xs text-muted" data-testid="battle-consolation">Lehrgeld: Etwas Material und ein Teil der Denare bleiben dir trotz Rückzug.</p>}
           {o.analysis && (
             <Analysis
@@ -385,6 +393,48 @@ function Analysis({ a, onGo }: { a: FightAnalysis; onGo: (to: string) => void })
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+/** Zeitleiste im Zeitraffer: verstrichene Kampfzeit und Abklingbalken der ausgerüsteten Fähigkeiten */
+function Timeline({ now, total, skills }: { now: number; total: number; skills: NonNullable<FightResult['skills']> }) {
+  if (!total) return null;
+  return (
+    <div className="mt-2 space-y-1.5" data-testid="battle-timeline">
+      <div className="flex items-center gap-2 text-[10px] text-white/70">
+        <span className="tabular-nums" data-testid="battle-time">
+          {now.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s
+        </span>
+        <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/15">
+          <div className="h-full bg-white/60 transition-[width] duration-150" style={{ width: `${Math.min(100, (now / total) * 100)}%` }} />
+        </div>
+        <span>Zeitraffer ×{SPEED}</span>
+      </div>
+      {skills.length > 0 && (
+        <div className="flex gap-1.5" data-testid="skill-bars">
+          {skills.map((sk) => {
+            const prev = [...sk.casts].reverse().find((c) => c <= now);
+            const nextCast = sk.casts.find((c) => c > now);
+            const from = prev ?? 0;
+            const to = nextCast ?? from + sk.cd;
+            const fill = prev == null && nextCast == null ? 0 : Math.max(0, Math.min(1, (now - from) / Math.max(0.1, to - from)));
+            const fresh = prev != null && now - prev < 0.6;
+            const I = SKILL_ICON[sk.id];
+            return (
+              <div key={sk.id} className={cn('flex min-w-0 flex-1 items-center gap-1 rounded-lg bg-black/40 px-1.5 py-1', fresh && 'ring-1 ring-gold')} title={`${sk.name} · alle ${sk.cd.toLocaleString('de-DE')} s`}>
+                <I className={cn('h-3.5 w-3.5 shrink-0', fresh ? 'text-gold' : 'text-white/80')} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[9px] leading-tight text-white/80">{sk.name}</div>
+                  <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-white/15">
+                    <div className={cn('h-full', fresh ? 'bg-gold' : 'bg-sky-300/80')} style={{ width: `${fresh ? 100 : fill * 100}%` }} />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
     </div>
   );

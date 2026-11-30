@@ -3,6 +3,7 @@
 import { hash } from './armor';
 import type { Rarity } from './equipment';
 import type { WorldEvent } from './world';
+import type { AffixStat } from './affixes';
 
 export type Mat = 'eisen' | 'silber' | 'gold' | 'reliquie';
 export type Mats = Partial<Record<Mat, number>>;
@@ -20,7 +21,10 @@ export const matText = (m: Mats | undefined) =>
     .map(([k, v]) => `${v} ${matLabel(k)}`)
     .join(', ');
 
-export type ForgeEvent = { k: 'upgrade'; at: string; id: string; to: number; cost: Mats } | { k: 'dismantle'; at: string; id: string; gain: Mats };
+export type ForgeEvent =
+  | { k: 'upgrade'; at: string; id: string; to: number; cost: Mats }
+  | { k: 'dismantle'; at: string; id: string; gain: Mats }
+  | { k: 'reforge'; at: string; id: string; stat: AffixStat; roll: number; cost: Mats };
 
 export const MAX_FORGE_LEVEL = 10;
 /** +6 % auf Angriff und Abwehr je Stufe (+10 = +60 %) */
@@ -80,11 +84,11 @@ export const addMats = (a: Mats, b: Mats, sign = 1): Mats => {
 };
 export const canAfford = (have: Mats, cost: Mats) => (Object.entries(cost) as [Mat, number][]).every(([k, v]) => (have[k] ?? 0) >= v);
 
-/** Materialbestand: gewonnen auf der Karte + aus Zerlegen − verbraucht beim Verbessern */
+/** Materialbestand: gewonnen auf der Karte + aus Zerlegen − verbraucht beim Verbessern und Umschmieden */
 export function matBalance(worldLog: WorldEvent[], forgeLog: ForgeEvent[]): Record<Mat, number> {
   let m: Mats = {};
   for (const e of worldLog) if ('mats' in e && e.mats) m = addMats(m, e.mats);
-  for (const e of forgeLog) m = e.k === 'upgrade' ? addMats(m, e.cost, -1) : addMats(m, e.gain);
+  for (const e of forgeLog) m = e.k === 'dismantle' ? addMats(m, e.gain) : addMats(m, e.cost, -1);
   return { eisen: m.eisen ?? 0, silber: m.silber ?? 0, gold: m.gold ?? 0, reliquie: m.reliquie ?? 0 };
 }
 
@@ -93,7 +97,7 @@ export function forgeLevels(forgeLog: ForgeEvent[]): Map<string, number> {
   const lv = new Map<string, number>();
   for (const e of forgeLog) {
     if (e.k === 'upgrade') lv.set(e.id, e.to);
-    else lv.delete(e.id);
+    else if (e.k === 'dismantle') lv.delete(e.id);
   }
   return lv;
 }

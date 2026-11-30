@@ -6,6 +6,7 @@ import { useBattle, type BattleScene } from '@/stores/battle';
 import { useReducedMotion } from '@/hooks/motion';
 import { matText } from '@/domain/forge';
 import { RARITIES, RARITY_COLOR, RARITY_LABEL, itemById, itemRarity, type Rarity } from '@/domain/equipment';
+import { RecipeFound } from './rpg/RecipeFound';
 import { ItemIcon } from './rpg/Visuals';
 import { sfx } from '@/audio/sfx';
 
@@ -20,7 +21,7 @@ const T_EACH = 650;
 export function ChestStage({ scene }: { scene: Scene }) {
   const close = useBattle((s) => s.close);
   const reduced = useReducedMotion();
-  const { loot, denare, mats, pity } = scene.result;
+  const { loot, denare, mats, pity, recipe } = scene.result;
   const items = useMemo(() => loot.map((id) => ({ id, def: itemById(id), rarity: itemRarity(id) })).filter((x) => x.def), [loot]);
   const best: Rarity = items.map((i) => i.rarity).sort((a, b) => RARITIES.indexOf(b) - RARITIES.indexOf(a))[0] ?? 'common';
   // Reihenfolge: Gegenstände, dann Denare/Material
@@ -177,6 +178,7 @@ export function ChestStage({ scene }: { scene: Scene }) {
             )}
           </div>
         )}
+        {recipe && shown > items.length && <RecipeFound id={recipe} />}
         {items.length === 0 && shown > 0 && <p className="mt-1 text-center text-xs text-white/70">Diesmal keine Ausrüstung – aber gut gefüllte Beutel.</p>}
         <Button className={cn('mt-4 w-full transition-opacity', done ? 'opacity-100' : 'pointer-events-none opacity-0')} onClick={close} data-testid="chest-close" tabIndex={done ? 0 : -1}>
           Weiter

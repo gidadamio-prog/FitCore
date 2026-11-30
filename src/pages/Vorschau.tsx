@@ -43,7 +43,7 @@ export function Vorschau() {
 const DEMO_CHEST: Record<string, Parameters<typeof showChest>[0]> = {
   '1': { loot: [armorItemId(12, 'chest'), 'waffe-schwert-04'], denare: 46, mats: { eisen: 3, silber: 1 }, pity: false },
   '2': { loot: [], denare: 30, mats: { eisen: 2 } },
-  '3': { loot: [armorItemId(31, 'head'), 'waffe-boss-01', armorItemId(25, 'legs')], denare: 120, mats: { eisen: 4, silber: 2, gold: 1 }, pity: true },
+  '3': { loot: [armorItemId(31, 'head'), 'waffe-boss-01', armorItemId(25, 'legs')], denare: 120, mats: { eisen: 4, silber: 2, gold: 1 }, pity: true, recipe: 'rezept-crit' },
 };
 
 /** Beispiel-Kämpfe für die Vorschau (…/#/vorschau?kampf=niederlage|etappe|faehigkeiten) */
@@ -54,7 +54,7 @@ function demoFight(kind: string): Parameters<typeof showFight>[0] {
     const foe = foeFor('sobekdelta', 'elite', 'Priester des Sobek');
     let result = simulateFight(hero, foe, 'demo-f0');
     for (let i = 1; !result.won && i < 50; i++) result = simulateFight(hero, foe, `demo-f${i}`);
-    return { foe, hero, result, loot: [], denare: 48, mats: { eisen: 2, silber: 1 }, kampfgeist: true, regionName: 'Sobeks Delta' };
+    return { foe, hero, result, loot: [], denare: 48, mats: { eisen: 2, silber: 1 }, kampfgeist: true, regionName: 'Sobeks Delta', recipe: 'rezept-skill' };
   }
   if (kind === 'etappe') {
     const foe = foeFor('arverner', 'hauptstadt', 'Vercingetorix');

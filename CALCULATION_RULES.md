@@ -319,3 +319,33 @@ Angerechnete Trainings-kcal (siehe Anrechnungsquote) erhöhen auch die Makroziel
 - **Gegner-Soll:** Referenz-Held = Mindeststufe + 1, übliche Ausrüstung und typischer Talentbonus (Mittel der sechs reinen Wege, nur Angriff/Verteidigung/Leben). Weil Fähigkeiten dazukommen, wachsen Gegner mit: Leben × (1 + 0,034 × (Stufe − 1)), Angriff × (1 + 0,011 × (Stufe − 1)).
   - Wirkung (typischer Ausbau mit Fähigkeiten, Mittel der Klassen): Elite am Soll 45–80 % je Region, Trupps ≥ 95 %; ohne Talentbaum gegen Elite unter 10 %. Bosse brauchen weiter ~5–6 Belagerungstage.
 - **Kampf-Analyse:** neue Tipps „Talentpunkte frei“ und „Fähigkeitsplatz leer“ (führen zum Talentbaum).
+
+## Kampf in Sekunden, Schadensarten, Eigenschaften, Rezepte (1.38.0)
+- **Zeitachse:** Kämpfe laufen in Sekunden (Trupp/Elite bis 60 s, Belagerung 22 s). Aller Schaden ×0,4 (Kampftempo), dadurch dauern Kämpfe 12–20 s und Abklingzeiten greifen mehrmals.
+  - **Waffentempo:** Sekunden zwischen zwei Angriffen: Dolch 1,0 · Kampffäuste 1,1 · Säbel 1,3 · Schwert 1,4 · Beil 1,5 · Streitkolben 1,6 · Bogen 1,7 · Stangenwaffe 1,9 · Streitaxt 2,1 · Kriegshammer 2,3 · ohne Waffe 1,2; Boss-Waffen je Motiv.
+  - Schaden je Treffer = Angriff × Tempo/1,5, der Schaden pro Sekunde bleibt also gleich. Schnelle Waffen treffen öfter und lösen dadurch mehr Krits, Gift und Lebensraub aus. „Angriffstempo“ verkürzt den Abstand.
+- **Schadensarten:**
+  - **Physisch:** gemindert um 0,5 × Verteidigung / Angriff, mindestens 25 % kommen durch.
+  - **Magisch:** gemindert um die Magieresistenz.
+  - **Gift:** wirkt gegen die halbe Magieresistenz.
+  - **Gegner:** Zauberkundige (Magier, Priester, Schamanen, Geister, Kultisten) treffen magisch (Angriff ×0,85) und haben 45 % Resistenz. Tiere und Trolle haben 10 %, Bosse 35 %, alle übrigen 30 %. Angriffsabstand: Trupp 1,5 s, Elite 1,6 s, Boss 1,8 s.
+- **Fähigkeiten:** Abklingzeiten in Sekunden, z. B. Feuerball alle 3,5 s, Wuchtschlag alle 4,5 s, Frostnova ab 1,5 s alle 6 s. Nach einer Fähigkeit folgt der nächste Waffenangriff 0,4 s später, zwei Fähigkeiten feuern nie im selben Augenblick. „Abklingzeit −x %“ verkürzt alle Abklingzeiten.
+- **Reaktionen** (je Klasse eine, Tiefe 6, ab Stufe 10, belegen einen Platz) lösen auf eine Bedingung aus, je Reaktion höchstens einmal pro Sekunde:
+  - Nachsetzen: nach einer physischen Fähigkeit 100 %
+  - Richturteil: bei Betäubung/Erstarren 180 % magisch
+  - Kettenblitz: nach magischem Krit 120 % magisch
+  - Fluchbrand: Treffer gegen verfluchten Gegner 40 % magisch
+  - Toxische Explosion: bei 3 Giftstapeln den gesamten restlichen Giftschaden ×1,5 sofort, das Gift ist danach verbraucht
+  - Doppelschuss: nach Krit 90 %
+- **Feste Werte je Teil** (Schmiede +6 % je Stufe):
+  - Rüstung: Verteidigung + Leben (2 × Verteidigung)
+  - Waffe: Schaden + Tempo
+  - Schild: Verteidigung + Leben (= Verteidigung)
+  - Foliant: Angriff + Verteidigung
+- **Variable Eigenschaft je Teil** (ab Werk fest je Teil): Angriff, Leben, Krit-Chance, Krit-Schaden, Angriffstempo, Magieresistenz, Lebensraub, Fähigkeitsschaden, Abklingzeit oder Ausweichen.
+  - Höhe = (Grundwert + je Güte) × 0,8–1,2. Güte 0–3: Stoff 0, Leder/Küche 1, Schwer 2, Boss 3; Waffen Qualität/3.
+  - Beispiele: Krit-Chance 1,5 + 1 je Güte, Angriff 3 + 2, Magieresistenz 4 + 3 (in %).
+- **Rezepte:** 10 Stück, eins je Eigenschaft. Einmal gefunden, bleiben sie dauerhaft gelernt.
+  - Chance: Trupp 3 %, Elite 15 %, Truhe 20 %, Boss 70 %. Solange noch keins gefunden ist: Elite/Truhe/Boss mindestens 50 %, Trupp 10 %. Nichts doppelt.
+  - **Umschmieden** setzt die variable Eigenschaft auf die des Rezepts und würfelt die Höhe neu. Kosten nach Güte: 3 Eisen / 3 Eisen + 1 Silber / 2 Silber + 1 Gold / 3 Gold.
+- **Gegner-Soll:** Der Referenz-Held trägt typische Eigenschaften (Mittel aller Eigenschaften, 7 Teile). Das Gegner-Leben je Region ist so bemessen, dass ein typischer Ausbau mit Fähigkeiten eine Elite in rund 60 % der Kämpfe schlägt (Stützstellen in `SKILL_EDGE`). Bosse brauchen weiter ~5 Belagerungstage.

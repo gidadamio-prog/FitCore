@@ -120,6 +120,27 @@ export const BADGE_WEAPONS: Record<string, [string, string, string]> = {
 // Werte, Markt, Beute
 // ---------------------------------------------------------------------------
 
+/** Sekunden zwischen zwei Angriffen je Waffenart (Schaden je Treffer wächst mit dem Abstand, Schaden pro Sekunde bleibt gleich) */
+export const WEAPON_SPEED: Record<WeaponArt, number> = {
+  dolch: 1.0,
+  faust: 1.1,
+  saebel: 1.3,
+  schwert: 1.4,
+  axt: 1.5,
+  kolben: 1.6,
+  bogen: 1.7,
+  stangenwaffe: 1.9,
+  streitaxt: 2.1,
+  kriegshammer: 2.3,
+  schild: 1.5,
+  buch: 1.5,
+};
+const BOSS_SPEED: Record<string, number> = { Fächer: 1.2, Kettensichel: 1.3, Chakram: 1.2, Ringstab: 1.9, Armbrust: 2.0, Wurfklingen: 1.0, Flegel: 1.6, Doppelsichel: 2.0 };
+/** Fäuste ohne Waffe */
+export const FIST_SPEED = 1.2;
+export const weaponInterval = (w: WeaponInfo | undefined) => (!w ? FIST_SPEED : w.boss ? BOSS_SPEED[w.boss.motif] ?? 1.5 : WEAPON_SPEED[w.art as WeaponArt] ?? 1.5);
+export const speedLabel = (sec: number) => (sec <= 1.15 ? 'sehr schnell' : sec <= 1.45 ? 'schnell' : sec <= 1.75 ? 'mittel' : sec <= 2.05 ? 'langsam' : 'sehr langsam');
+
 /** Angriff einer Haupthandwaffe bzw. Abwehr einer Nebenhand */
 export function weaponStats(w: WeaponInfo): { atk?: number; def?: number } {
   if (w.slot === 'main') return { atk: Math.round((5 + 2.2 * w.q) * w.mult) };
