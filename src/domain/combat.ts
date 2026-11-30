@@ -32,8 +32,8 @@ export function itemStats(id: string, rarity: Rarity | null, level = 0): Partial
   const f = forgeFactor(level);
   const a = parseArmorId(id);
   if (a) {
-    const { def, hp, res, dodge } = armorFixed(a.set, SLOT_WEIGHT[a.slot], f);
-    return { def, ...(hp != null ? { hp } : {}), ...(res != null ? { mods: { res } } : dodge != null ? { mods: { dodge } } : {}) };
+    const { def, hp, mods } = armorFixed(a.set, SLOT_WEIGHT[a.slot], f);
+    return { def, ...(hp != null ? { hp } : {}), ...(mods ? { mods } : {}) };
   }
   const w = weaponById(id);
   if (!w || !rarity) return {};
@@ -120,8 +120,7 @@ function refGear(regionIdx: number): { atk: number; def: number; hp: number; mod
     const a = armorFixed(fake, w);
     def += a.def;
     hp += a.hp ?? 0;
-    if (a.res) mods.res = (mods.res ?? 0) + a.res;
-    if (a.dodge) mods.dodge = (mods.dodge ?? 0) + a.dodge;
+    for (const [k, v] of Object.entries(a.mods ?? {})) mods[k as keyof Mods] = (mods[k as keyof Mods] ?? 0) + (v ?? 0);
   }
   return { atk: 8 + 1.6 * q, def, hp, mods };
 }

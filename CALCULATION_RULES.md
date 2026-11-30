@@ -357,7 +357,8 @@ Angerechnete Trainings-kcal (siehe Anrechnungsquote) erhöhen auch die Makroziel
 - **Zweiter fester Rüstungswert je Klasse:**
   - Stoff: Magieresistenz (0,6 + 0,08 × Güte) % × Gewicht
   - Leder: Ausweichen (0,25 + 0,03 × Güte) % × Gewicht
-  - Schwer, Boss, Küche: Leben (2 × Verteidigung)
+  - Schwer, Küche: Leben (2 × Verteidigung)
+  - **Boss: Mischrüstung** aus 50 % Leben (= Verteidigung) und 50 % eines eigenen Werts je Set: Großkönig Magieresistenz, Löwenkönig Krit-Schaden, Pharao Fähigkeitsschaden, Numider Ausweichen, Usurpator Lebensraub, Grenzwächter Blocken. Volle Werte je Gewicht: Magieresistenz 0,6 + 0,08 g %, Ausweichen 0,25 + 0,03 g %, Krit-Schaden 1,2 + 0,12 g %, Fähigkeitsschaden 1 + 0,1 g %, Lebensraub 0,2 + 0,02 g %, Blocken 0,4 + 0,04 g % (g = Güte).
 - **Grundleben des Helden:** 80 + 10 je Rechenstufe (vorher 60), als Ausgleich für Stoff und Leder.
 - **Waffenschaden** = (8 + 1,6 × Qualität) × Faktor der Art (vorher 5 + 2,2 × Qualität): Stufe I → II +20 %, danach weniger.
 - **Art-Eigenschaft je Waffe** (wächst mit der Qualität q):

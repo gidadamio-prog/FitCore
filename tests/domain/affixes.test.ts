@@ -30,6 +30,17 @@ describe('Ausrüstung: 2 feste + 1 variable Eigenschaft', () => {
     expect(sh.mods!.block).toBeGreaterThan(0);
     expect(itemFixedText(sword)).toEqual(['Angriff +8', 'Krit-Schaden +8 %', 'Tempo 1,4 s']);
   });
+  it('Boss-Rüstung ist gemischt: 50 % Leben + 50 % eines eigenen Werts je Set', () => {
+    const heavy = itemStats(armorItemId(20, 'chest'), 'common');
+    const king = itemStats(armorItemId(30, 'chest'), 'common');
+    expect(king.hp).toBe(Math.round(king.def!));
+    expect(Object.keys(king.mods!)).toEqual(['res']);
+    // halber Stoff-Wert bei gleicher Güte (Großkönig: Güte 25)
+    expect(king.mods!.res).toBeCloseTo((0.006 + 0.0008 * 25) * 1.6 * 0.5, 4);
+    expect(heavy.mods).toBeUndefined();
+    const mixes = [30, 31, 32, 33, 34, 35].map((i) => Object.keys(itemStats(armorItemId(i, 'head'), 'common').mods!)[0]);
+    expect(new Set(mixes).size).toBe(6);
+  });
   it('Rüstungs-Güte steigt gleichmäßig über alle Klassen (keine Klassensprünge)', () => {
     const defs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((t) => itemStats(armorItemId(t, 'chest'), 'common').def!);
     for (let i = 1; i < defs.length; i++) expect(defs[i]! / defs[i - 1]!).toBeLessThanOrEqual(1.2);
