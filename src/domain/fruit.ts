@@ -2,7 +2,7 @@
 import type { DiaryEntry } from './types';
 
 /** Grund-Lebensmittel, die als Obst zählen */
-export const FRUIT_BASIC_IDS = new Set(['banane', 'apfel', 'birne', 'orange', 'mandarine', 'kiwi', 'weintrauben', 'erdbeeren', 'heidelbeeren', 'himbeeren', 'ananas', 'mango', 'pfirsich', 'pflaumen', 'kirschen', 'melone', 'grapefruit'].map((id) => `basic:${id}`));
+export const FRUIT_BASIC_IDS = new Set(['banane', 'apfel', 'birne', 'orange', 'mandarine', 'kiwi', 'weintrauben', 'erdbeeren', 'heidelbeeren', 'himbeeren', 'ananas', 'mango', 'pfirsich', 'pflaumen', 'kirschen', 'melone', 'grapefruit', 'kaki', 'granatapfel', 'feige', 'aprikose', 'papaya', 'maracuja', 'litschi', 'brombeeren'].map((id) => `basic:${id}`));
 
 /** Mindestmenge, damit ein Eintrag als Obst-Portion zählt */
 export const FRUIT_MIN_GRAMS = 50;

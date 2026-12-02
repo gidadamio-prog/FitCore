@@ -261,11 +261,17 @@ export function SearchResults({ q, onPick }: { q: string; onPick: (f: FoodItem) 
   const dq = useDebounced(q.trim(), 700);
   const settings = useSettings();
   const localRaw = useLiveQuery(() => searchLocalFoods(q), [q]);
-  const local = useMemo(() => localRaw ?? [], [localRaw]);
+  const localAll = useMemo(() => localRaw ?? [], [localRaw]);
   const online = settings.externalSearchConsent;
   const off = useQuery({ queryKey: ['off', dq.toLowerCase()], queryFn: ({ signal }) => openFoodFacts.search(dq, signal), enabled: online && dq.length >= 3, retry: false });
   const usda = useQuery({ queryKey: ['usda', dq.toLowerCase()], queryFn: ({ signal }) => usdaFoodData.search(dq, signal), enabled: online && dq.length >= 3 && usdaFoodData.isConfigured(), retry: false });
-  const remote = useMemo(() => dedupe([...(off.data ?? []), ...(usda.data ?? [])]).filter((r) => !local.some((l) => l.id === r.id)), [off.data, usda.data, local]);
+  const remoteAll = useMemo(() => dedupe([...(off.data ?? []), ...(usda.data ?? [])]).filter((r) => !localAll.some((l) => l.id === r.id)), [off.data, usda.data, localAll]);
+  // Unvollständige Datenbank-Einträge (ohne Kalorien/Protein/Kohlenhydrate/Fett) standardmäßig ausblenden – eigene und Grundnahrungsmittel bleiben immer
+  const [showIncomplete, setShowIncomplete] = useState(false);
+  const keep = (f: FoodItem) => showIncomplete || f.source === 'custom' || f.source === 'basic' || completeness(f.per100) === 'complete';
+  const local = localAll.filter(keep);
+  const remote = remoteAll.filter(keep);
+  const hidden = localAll.length - local.length + (remoteAll.length - remote.length);
   const pick = async (f: FoodItem) => {
     const saved = f.source === 'custom' ? f : await upsertFood(f);
     onPick(saved);
@@ -294,7 +300,15 @@ export function SearchResults({ q, onPick }: { q: string; onPick: (f: FoodItem) 
               <FoodRow key={f.id} f={f} onPick={() => pick(f)} />
             ))}
           </ul>
-          {!off.isFetching && !off.error && remote.length === 0 && <p className="py-4 text-center text-sm text-muted">Keine Online-Treffer.</p>}
+          {!off.isFetching && !off.error && remote.length === 0 && <p className="py-4 text-center text-sm text-muted">{hidden > 0 ? 'Keine vollständigen Online-Treffer.' : 'Keine Online-Treffer.'}</p>}
+          {hidden > 0 && !showIncomplete && (
+            <p className="mt-1 text-xs text-muted">
+              {hidden} unvollständige{hidden === 1 ? 'r' : ''} Treffer ausgeblendet ·{' '}
+              <button type="button" className="underline" onClick={() => setShowIncomplete(true)} data-testid="show-incomplete">
+                trotzdem zeigen
+              </button>
+            </p>
+          )}
           <p className="mt-2 text-[11px] text-muted">{openFoodFacts.attribution}</p>
         </section>
       )}

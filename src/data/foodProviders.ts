@@ -236,7 +236,7 @@ export function fromSearchHit(h: Record<string, unknown>): OffProduct {
 const SEARCH_FIELDS = 'code,product_name,product_name_de,generic_name,brands,brands_tags,nutriments,serving_size,serving_quantity,quantity,product_quantity_unit,countries_tags,countries';
 
 async function searchNew(q: string, signal?: AbortSignal): Promise<OffProduct[]> {
-  const url = `${OFF_SEARCH}?q=${encodeURIComponent(q)}&langs=de,en&page_size=24&fields=${SEARCH_FIELDS}`;
+  const url = `${OFF_SEARCH}?q=${encodeURIComponent(q)}&langs=de,en&page_size=50&fields=${SEARCH_FIELDS}`;
   const json = (await fetchJson(url, signal, 7000)) as { hits?: Record<string, unknown>[] } | null;
   if (!json || !Array.isArray(json.hits)) throw new ProviderError('Antwort des Anbieters konnte nicht gelesen werden.', 'parse');
   return json.hits.map(fromSearchHit);
@@ -244,7 +244,7 @@ async function searchNew(q: string, signal?: AbortSignal): Promise<OffProduct[]>
 
 async function searchLegacy(q: string, signal?: AbortSignal): Promise<OffProduct[]> {
   if (!offSearchLimiter.tryAcquire()) throw new ProviderError('Suchlimit von Open Food Facts erreicht (10/min). Bitte kurz warten.', 'rate_limit');
-  const url = `${OFF_BASE}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=24&fields=${OFF_FIELDS}&lc=de&${APP_PARAMS}`;
+  const url = `${OFF_BASE}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=50&fields=${OFF_FIELDS}&lc=de&${APP_PARAMS}`;
   const json = (await fetchJson(url, signal)) as { products?: OffProduct[] } | null;
   return json?.products ?? [];
 }
