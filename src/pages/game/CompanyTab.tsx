@@ -272,11 +272,16 @@ function GearSlot({ slot, mercId, current, options, disabled, onPick }: { slot: 
 
 function Expeditions({ game, c, now, world, ap, powerOf, run }: { game: GameState; c: ReturnType<typeof companyState>; now: string; world: ReturnType<typeof replayWorld>; ap: number; powerOf: (m: ReturnType<typeof companyState>['mercs'][number]) => number; run: (f: () => Promise<unknown>, ok?: string) => Promise<void> }) {
   const regions = expeditionRegions(world);
-  const [region, setRegion] = useState<string>(regions[regions.length - 1] ?? '');
+  const [regionSel, setRegion] = useState<string>('');
+  const region = regions.includes(regionSel) ? regionSel : (regions[regions.length - 1] ?? '');
   const [hours, setHours] = useState<number>(4);
-  const [pick, setPick] = useState<string[]>([]);
+  // null = noch nichts angetippt → alle bereiten Söldner (max. 5) sind vorgewählt
+  const [pickSel, setPick] = useState<string[] | null>(null);
   const ready = c.mercs.filter((m) => mercReady(m, now));
+  const pick = pickSel ?? ready.slice(0, 5).map((m) => m.id);
   const chosen = ready.filter((m) => pick.includes(m.id));
+  const apNeed = expeditionAp(hours);
+  const why = !ready.length ? 'Alle Söldner sind unterwegs oder verletzt.' : !chosen.length ? 'Tippe Söldner an, um sie mitzuschicken.' : ap < apNeed ? `Zu wenig AP: ${ap}/${apNeed}.` : null;
   const power = chosen.reduce((a, m) => a + powerOf(m), 0);
   const ri = REGIONS.findIndex((r) => r.id === region);
   const req = ri >= 0 ? regionReq(ri) : 0;
@@ -363,7 +368,7 @@ function Expeditions({ game, c, now, world, ap, powerOf, run }: { game: GameStat
                     type="button"
                     disabled={!ok}
                     aria-pressed={on}
-                    onClick={() => setPick((p) => (p.includes(m.id) ? p.filter((x) => x !== m.id) : p.length < 5 ? [...p, m.id] : p))}
+                    onClick={() => setPick(pick.includes(m.id) ? pick.filter((x) => x !== m.id) : pick.length < 5 ? [...pick, m.id] : pick)}
                     className={cn('flex items-center gap-1 rounded-full border px-2 py-1 text-xs disabled:opacity-40', on ? 'border-gold bg-gold/15' : 'border-transparent bg-fg/[0.05]')}
                     data-testid={`expedition-pick-${m.id}`}
                   >
@@ -390,19 +395,24 @@ function Expeditions({ game, c, now, world, ap, powerOf, run }: { game: GameStat
           )}
           <Button
             className="w-full"
-            disabled={!chosen.length || ap < expeditionAp(hours) || !region}
+            disabled={!!why || !region}
             data-testid="expedition-send"
             onClick={() =>
               run(async () => {
                 await sendExpedition(region, chosen.map((m) => m.id), hours, game);
-                setPick([]);
+                setPick(null);
                 sfx('swing');
                 toast(`Aufgebrochen – zurück in ${hours} Stunden`, 'success');
               })
             }
           >
-            <Swords className="h-4 w-4" /> Aufbrechen · {expeditionAp(hours)} AP
+            <Swords className="h-4 w-4" /> Aufbrechen · {apNeed} AP
           </Button>
+          {why && (
+            <p className="text-center text-xs text-muted" data-testid="expedition-why">
+              {why}
+            </p>
+          )}
         </div>
       )}
     </Card>

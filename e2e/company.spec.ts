@@ -55,7 +55,8 @@ test('AK-134 Kompanie: Söldner anwerben, Werkstatt baut Rammbock, Expedition au
   await page.screenshot({ path: 'test-results/kompanie.png', fullPage: false });
   // Expedition: beide Söldner, 4 h
   const form = page.getByTestId('expedition-form');
-  for (const b of await form.locator('[data-testid^="expedition-pick-"]').all()) await b.click();
+  // Bereite Söldner sind vorgewählt
+  for (const b of await form.locator('[data-testid^="expedition-pick-"]').all()) await expect(b).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('expedition-odds')).toContainText('Soll');
   await page.getByTestId('expedition-send').click();
   await expect(page.getByTestId('expedition-active')).toContainText('2 Söldner');
