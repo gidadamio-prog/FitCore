@@ -28,6 +28,7 @@ import { useGame } from '@/hooks/game';
 import { StreakChips } from './Achievements';
 import { SickBanner, SickButton } from '@/components/SickDay';
 import { DailyQuestBanner, QuestBoard } from '@/components/QuestBoard';
+import { companyState } from '@/domain/company';
 import { db } from '@/data/db';
 import type { RecoveryLog } from '@/domain/types';
 
@@ -152,6 +153,7 @@ export function Today() {
           </div>
         </Card>
       )}
+      <ExpeditionBack onOpen={() => nav('/held?tab=kompanie')} />
       {game && (game.dailyQuest || game.quests.length > 0 || game.questOffers.length > 0) && (
         <Card data-testid="quest-card">
           {game.dailyQuest && <DailyQuestBanner q={game.dailyQuest} />}
@@ -650,5 +652,23 @@ function LevelRankSheet({ game, onClose }: { game: GameState; onClose: () => voi
         </div>
       </div>
     </Sheet>
+  );
+}
+
+/** Hinweis: Ein Expeditions-Trupp ist zurück und die Beute wartet */
+function ExpeditionBack({ onOpen }: { onOpen: () => void }) {
+  const { worldLog } = useSettings();
+  const now = new Date().toISOString();
+  const due = companyState(worldLog).expeditions.filter((x) => x.returnAt <= now).length;
+  if (!due) return null;
+  return (
+    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 rounded-2xl border border-gold/40 bg-gold/10 p-3 text-left" data-testid="expedition-back">
+      <Swords className="h-5 w-5 shrink-0 text-gold" />
+      <span className="flex-1 text-sm">
+        <b>{due === 1 ? 'Ein Trupp ist zurück' : `${due} Trupps sind zurück`}</b>
+        <span className="block text-xs text-muted">Die Beute wartet in der Kompanie.</span>
+      </span>
+      <ChevronRight className="h-4 w-4 text-muted" />
+    </button>
   );
 }

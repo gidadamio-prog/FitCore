@@ -398,3 +398,39 @@ Angerechnete Trainings-kcal (siehe Anrechnungsquote) erhöhen auch die Makroziel
     - Der Tagesangriff ist wieder frei, man kann z. B. erst trainieren und dann neu angreifen.
     - Bei einem Angriff, der den Boss erlegt, und nur am selben Tag nicht möglich.
   - Mit dem typischen Ausbau fällt der Held in 10–25 % der Belagerungen.
+
+## Kompanie, Werkstatt, Expeditionen (1.40.0)
+- **Kompanie-Stufe 1–10:**
+  - Söldner-Plätze: 3 + ⌊(Stufe − 1) × 5/9⌋, also 3 → 8.
+  - Gleichzeitige Expeditionen: 1, ab Stufe 4 zwei, ab Stufe 8 drei.
+  - Ausbau auf die nächste Stufe: 120 × Stufe Denare + Material: Eisen Stufe + 1, ab Stufe 2 Silber ⌊Stufe/2⌋, ab Stufe 4 Gold ⌊Stufe/4⌋.
+- **Söldner** (Taverne): Anwerben kostet 50 + 40 × Anzahl Söldner Denare. Entlassen ist kostenlos, geliehene Teile kommen zurück.
+  - Rollen:
+    - Legionär: Stärke ×1,3
+    - Späher: +50 % Fundchance je Späher
+    - Träger: +30 % Material und Denare je Träger
+    - Feldscher: halbiert das Verletzungsrisiko je Feldscher
+  - Stufe 1–20 über Erfahrung (30 × (Stufe − 1)² EP).
+  - Grundwerte: Angriff 6 + 2 × Stufe, Verteidigung 1 + Stufe, Leben 70 + 15 × Stufe.
+- **Ausrüstung leihen:** Waffe, Kopf und Brust aus dem eigenen Inventar. Feste Werte zählen ×1,5.
+  - Teile, die der Held trägt, kann man nicht verleihen.
+  - Verliehene Teile kann der Held nicht anlegen und nicht zerlegen.
+- **Stärke** = Angriff × 2 + Verteidigung × 1,5 + Leben/5.
+- **Soll einer Region** = 1,6 × Stärke des Referenz-Helden.
+- **Expedition** in jede bekannte Region (betreten oder erobert, mindestens die erste): 4 h / 8 h / 12 h für 3 / 4 / 5 AP, mit 1–5 bereiten Söldnern.
+  - Güte q = Trupp-Stärke / Soll, begrenzt auf 0,2–1,8. Anzeige: leicht ≥ 1,3, machbar ≥ 1, riskant ≥ 0,7.
+  - Beute je 4 h (Region r, Träger-Faktor t, Späher-Faktor s, alle Werte ±20 %):
+    - Denare (15 + 12r) × q × t
+    - Eisen (1,5 + 0,3r) × q × t; Silber ab r ≥ 2; Gold ab r ≥ 5
+    - Ausrüstung mit 22 % × q × s
+    - Rezept mit 6 % × q × s
+  - Erfahrung: 25 × q je 4 h.
+  - Unter dem Soll: Verletzung mit (1 − q) × 50 % je Söldner. Feldscher halbieren das Risiko. Verletzte setzen 24 h aus.
+  - Abholen, sobald der Trupp zurück ist; die Startseite zeigt einen Hinweis.
+- **Werkstatt:** Je Gerät höchstens 2 auf Vorrat. Geräte werden bei der Belagerung gewählt und verbraucht; bei einem Rückzug kommen sie zurück.
+
+  | Gerät | Kosten | ab Kompanie-Stufe | Wirkung |
+  |---|---|---|---|
+  | Rammbock | 4 AP + 2 Eisen | 1 | Schaden ×1,25 |
+  | Katapult | 6 AP + 2 Silber | 2 | Tageslimit 35 % statt 25 % |
+  | Belagerungsturm | 8 AP + 1 Gold | 3 | Startschild 30 % des Lebens |

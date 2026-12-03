@@ -304,6 +304,11 @@ function FightStage({ scene }: { scene: Extract<Scene, { kind: 'fight' }> }) {
             <span className="flex items-center gap-1">
               <Swords className="h-4 w-4 text-gold" /> {fmt(o.result.dealt)} Schaden
             </span>
+            {o.engines?.length ? (
+              <span className="flex items-center gap-1" data-testid="battle-engines">
+                <Hammer className="h-4 w-4 text-gold" /> {o.engines.join(' · ')}
+              </span>
+            ) : null}
             {skillsUsed.length > 0 && (
               <span className="flex items-center gap-1" data-testid="battle-skills">
                 <Sparkles className="h-4 w-4 text-gold" /> {skillsUsed.map(([n, c]) => (c > 1 ? `${n} ×${c}` : n)).join(' · ')}

@@ -3,6 +3,7 @@
 // Der Spielstand der Welt wird aus einem Ereignis-Log abgespielt (rein, deterministisch).
 import { CAMPAIGN, type Boss } from './rpg';
 import type { Mats } from './forge';
+import type { EngineId, Merc } from './company';
 
 // ---------------------------------------------------------------------------
 // Regionen
@@ -225,7 +226,14 @@ export type WorldEvent =
   | { k: 'move'; at: string; date: string; path: string[]; ap: number }
   | { k: 'fight'; at: string; date: string; node: string; ap: number; won: boolean; loot: string[]; denare: number; mats?: Mats; recipe?: string }
   | { k: 'chest'; at: string; date: string; node: string; ap: number; loot: string[]; denare: number; mats?: Mats; recipe?: string }
-  | { k: 'siege'; at: string; date: string; node: string; ap: number; dmg: number; killed: boolean; loot: string[]; denare: number; mats?: Mats; recipe?: string; /** Held gefallen: Boss erholt sich bis zum nächsten Checkpoint */ heal?: number; hpBefore?: number; hpMax?: number }
+  | { k: 'siege'; at: string; date: string; node: string; ap: number; dmg: number; killed: boolean; loot: string[]; denare: number; mats?: Mats; recipe?: string; /** Held gefallen: Boss erholt sich bis zum nächsten Checkpoint */ heal?: number; hpBefore?: number; hpMax?: number; /** eingesetzte Belagerungsgeräte (verbraucht) */ engines?: EngineId[] }
+  /** Kompanie (siehe domain/company): Gerät bauen, Söldner anwerben/entlassen, Kompanie ausbauen, Expedition senden/abholen */
+  | { k: 'build'; at: string; date: string; ap: number; loot: string[]; denare: number; mats?: Mats; engine: EngineId }
+  | { k: 'hire'; at: string; date: string; ap: number; loot: string[]; denare: number; merc: Merc }
+  | { k: 'dismiss'; at: string; date: string; ap: number; loot: string[]; denare: number; merc: string }
+  | { k: 'company'; at: string; date: string; ap: number; loot: string[]; denare: number; mats?: Mats; level: number }
+  | { k: 'expedition'; at: string; date: string; ap: number; loot: string[]; denare: number; region: string; mercs: string[]; hours: number; power: number; req: number }
+  | { k: 'return'; at: string; date: string; ap: number; loot: string[]; denare: number; mats?: Mats; recipe?: string; ref: string; xp: number; injured: string[]; quality: number }
   /** Rückzug aus einer Belagerung: AP zurück (negativ), Boss erholt sich bis zum nächsten Checkpoint, Belohnungen werden korrigiert */
   | { k: 'retreat'; at: string; date: string; node: string; ap: number; loot: string[]; denare: number; mats?: Mats; ref: string; dmgBack: number };
 
@@ -292,6 +300,8 @@ export function replayWorld(log: WorldEvent[] | undefined): WorldState {
       if (e.won) s.cleared.add(e.node);
     } else if (e.k === 'chest') {
       s.opened.add(e.node);
+    } else if (e.k === 'build' || e.k === 'hire' || e.k === 'dismiss' || e.k === 'company' || e.k === 'expedition' || e.k === 'return') {
+      // Kompanie: nur AP/Denare/Beute (oben) – der Rest in domain/company
     } else if (e.k === 'retreat') {
       const r = nodeById(e.node)!.region!;
       s.bossDmg.set(r, Math.max(0, (s.bossDmg.get(r) ?? 0) - e.dmgBack));

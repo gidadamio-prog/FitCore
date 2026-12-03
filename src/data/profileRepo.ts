@@ -1,4 +1,5 @@
 import type { BonusLogEntry } from '@/domain/armor';
+import type { MercSlot } from '@/domain/company';
 import type { WorldEvent } from '@/domain/world';
 import type { Hero, ShareCard } from '@/domain/rpg';
 import { db } from './db';
@@ -196,6 +197,8 @@ export interface AppSettings {
   setBonusLog: BonusLogEntry[];
   /** Weltkarte: Ereignis-Log */
   worldLog: WorldEvent[];
+  /** Kompanie: an Söldner verliehene Ausrüstung (Söldner-ID → Platz → Item-ID) */
+  mercGear: Record<string, Partial<Record<MercSlot, string>>>;
   /** Krankentage (YYYY-MM-DD) – pausieren Serien */
   sickDays: string[];
   /** Schmiede: Verbessern und Zerlegen */
@@ -231,6 +234,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   armorLoot: [],
   setBonusLog: [],
   worldLog: [],
+  mercGear: {},
   sickDays: [],
   forgeLog: [],
 };

@@ -157,6 +157,7 @@ export async function equipToHero(itemId: string, game: GameState) {
   if (!s.hero) throw new Error('Erschaffe zuerst deinen Helden.');
   const item = itemById(itemId);
   if (!item) throw new Error('Unbekannter Gegenstand.');
+  if (Object.values(s.mercGear ?? {}).some((g) => Object.values(g).includes(itemId))) throw new Error('Das Teil ist an einen Söldner verliehen – hol es in der Kompanie zurück.');
   const inv = inventory(game.badges, s.hero.classId, game.rank.rank.level, s.purchases, gearExtra(game, s.armorLoot, s.forgeLog));
   const current = normalizeLoadout(s.hero.loadout, inv, s.hero.classId);
   const r = equipItem(current, item, inv, s.hero.classId);
@@ -208,7 +209,8 @@ export async function equipArmorSet(idx: number, game: GameState) {
   let n = 0;
   for (const slot of ARMOR_SLOTS) {
     const id = armorItemId(idx, slot);
-    if (inv.find((o) => o.def.id === id)?.worn) {
+    const lent = Object.values(s.mercGear ?? {}).some((g) => Object.values(g).includes(id));
+    if (!lent && inv.find((o) => o.def.id === id)?.worn) {
       loadout[slot] = id;
       n++;
     }
