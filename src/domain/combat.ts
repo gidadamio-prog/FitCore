@@ -356,7 +356,7 @@ export const SOULFIRE = 0.16;
  * Gegner/Elite: Sieg, wenn er fällt, sonst Rückzug. Boss: Belagerung – `foeHp` ist das aktuelle Restleben; Schaden pro
  * Angriff höchstens SIEGE_CAP × Max-LP.
  */
-export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string; kind: Foe['kind'] }), seed: string, opts: { kampfgeist?: boolean; foeHp?: number } = {}): FightResult {
+export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string; kind: Foe['kind'] }), seed: string, opts: { kampfgeist?: boolean; foeHp?: number; /** Belagerungsgeräte: Schaden ×, Tageslimit, Startschild (Anteil Leben) */ atkMul?: number; capPct?: number; shieldPct?: number } = {}): FightResult {
   const foe: Foe = { ...foeTraits(foeIn.name, foeIn.kind), ...foeIn } as Foe;
   const r = rng(seed);
   const kit = hero.kit;
@@ -364,7 +364,7 @@ export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string;
   const ks = (id: KeystoneId) => !!kit?.keystones.includes(id);
   const form = 1 - FORM_SPREAD + 2 * FORM_SPREAD * r();
   const foeForm = 1 - FORM_SPREAD + 2 * FORM_SPREAD * r();
-  const atk = hero.atk * (opts.kampfgeist ? 1 + KAMPFGEIST : 1) * form * (has('kriegsschrei') ? 1.1 : 1);
+  const atk = hero.atk * (opts.kampfgeist ? 1 + KAMPFGEIST : 1) * form * (has('kriegsschrei') ? 1.1 : 1) * (opts.atkMul ?? 1);
   const fAtk = foe.atk * foeForm * (has('kriegsschrei') ? 0.8 : 1) * (has('fluch') ? 0.9 : 1);
   const fDef = foe.def * (has('fluch') ? 0.7 : 1) * (has('falle') ? 0.75 : 1) * (1 - (kit?.pen ?? 0));
   const fRes = foe.res * (has('fluch') ? 0.7 : 1);
@@ -378,13 +378,13 @@ export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string;
   const swing = baseInterval * (1 - (kit?.haste ?? 0));
   const cdMul = 1 - (kit?.cdr ?? 0);
   const start = opts.foeHp ?? foe.hp;
-  const cap = foe.kind === 'boss' ? Math.ceil(foe.hp * SIEGE_CAP) : Infinity;
+  const cap = foe.kind === 'boss' ? Math.ceil(foe.hp * (opts.capPct ?? SIEGE_CAP)) : Infinity;
   const T = FIGHT_TIME[foe.kind];
   const maxHp = hero.hp;
   let hHp = hero.hp;
   let fHp = start;
   let dealt = 0;
-  let shield = has('goettlicher-schild') ? Math.round(maxHp * 0.4) : 0;
+  let shield = (has('goettlicher-schild') ? Math.round(maxHp * 0.4) : 0) + Math.round(maxHp * (opts.shieldPct ?? 0));
   let poison = 0;
   let poisonUntil = 0;
   let lightUsed = false;
@@ -421,7 +421,7 @@ export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string;
   const strike = (h: Hit, from: SkillId | null, label: string | undefined, isReaction = false) => {
     if (over()) return;
     // Göttlicher Schild: solange er hält, +20 % Schaden
-    const holy = shield > 0 ? 1.1 : 1;
+    const holy = has('goettlicher-schild') && shield > 0 ? 1.1 : 1;
     const base = (from ? atk * h.mul * skillMul : atk * h.mul * (baseInterval / BASE_INTERVAL)) * holy;
     const mark = ks('todesmal') && fHp < foe.hp * 0.3;
     const crit = !!h.forceCrit || mark || r() < critChance;
@@ -521,7 +521,7 @@ export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string;
     const absorbed = Math.min(shield, e);
     shield -= absorbed;
     const taken = e - absorbed;
-    let label2: string | undefined = absorbed > 0 ? 'Göttlicher Schild' : blocked ? 'Geblockt' : undefined;
+    let label2: string | undefined = absorbed > 0 ? (has('goettlicher-schild') ? 'Göttlicher Schild' : 'Belagerungsturm') : blocked ? 'Geblockt' : undefined;
     if (hHp - taken <= 0 && ks('unbeugsam') && !standUsed) {
       standUsed = true;
       e = hHp - 1 + absorbed;

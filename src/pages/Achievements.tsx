@@ -17,12 +17,14 @@ import { ArenaTab } from './game/ArenaTab';
 import { MarketTab } from './game/MarketTab';
 import { InventoryTab } from './game/InventoryTab';
 import { TalentTab } from './game/TalentTab';
+import { CompanyTab } from './game/CompanyTab';
 
-type GameTab = 'held' | 'talente' | 'inventar' | 'auftraege' | 'arena' | 'markt';
+type GameTab = 'held' | 'talente' | 'inventar' | 'kompanie' | 'auftraege' | 'arena' | 'markt';
 const GAME_TABS: { value: GameTab; label: string }[] = [
   { value: 'held', label: 'Held' },
   { value: 'talente', label: 'Talente' },
   { value: 'inventar', label: 'Inventar' },
+  { value: 'kompanie', label: 'Kompanie' },
   { value: 'auftraege', label: 'Aufträge' },
   { value: 'arena', label: 'Arena' },
   { value: 'markt', label: 'Markt' },
@@ -76,6 +78,7 @@ export function HeroHall() {
       />
       {tab === 'held' && <HeroTab game={game} />}
       {tab === 'talente' && <TalentTab game={game} />}
+      {tab === 'kompanie' && <CompanyTab game={game} />}
       {tab === 'auftraege' && (
         <Card data-testid="week-quests">
           <CardTitle>Aufträge der Woche</CardTitle>

@@ -8,6 +8,7 @@ import { gearGaps, heroStatsFor, trainedToday } from '@/domain/gear';
 import { badgeTiers, bossOfRegionId } from '@/domain/equipment';
 import { pickWeapon, weaponLootIds } from '@/domain/weapons';
 import { knownRecipes, rollRecipe } from '@/domain/affixes';
+import { ENGINE_EFFECT, companyState, engineById, type EngineId } from '@/domain/company';
 import { PITY, addMats, dismantled, matBalance, effectiveLists, lootDrought, matsFor, type Mats } from '@/domain/forge';
 import {
   AP_COST,
@@ -25,7 +26,7 @@ import {
   type WorldState,
 } from '@/domain/world';
 
-async function load(game: GameState) {
+export async function load(game: GameState) {
   const s = await getSettings();
   const log = s.worldLog ?? [];
   const state = replayWorld(log);
@@ -33,7 +34,7 @@ async function load(game: GameState) {
   return { s, log, state, ap };
 }
 
-async function append(log: WorldEvent[], e: WorldEvent, loot: string[] = []) {
+export async function append(log: WorldEvent[], e: WorldEvent, loot: string[] = []) {
   await setSetting('worldLog', [...log, e]);
   if (loot.length) {
     // jedes Exemplar zählt (nach dem Zerlegen kann ein Teil erneut fallen)
@@ -42,7 +43,7 @@ async function append(log: WorldEvent[], e: WorldEvent, loot: string[] = []) {
   }
 }
 
-function needAp(ap: number, cost: number) {
+export function needAp(ap: number, cost: number) {
   if (ap < cost) throw new Error(`Dafür brauchst du ${cost} Aktionspunkte – du hast ${ap}. Training, Ernährung und Quests bringen neue.`);
 }
 
@@ -95,6 +96,8 @@ export interface FightOutcome {
   /** Belagerung: Zeitstempel (für den Rückzug) und Heilung nach einem Fall des Helden */
   siegeAt?: string;
   healed?: number;
+  /** eingesetzte Belagerungsgeräte (Namen) */
+  engines?: string[];
   /** Rückzug ausgeführt (für die Anzeige) */
   retreat?: { apBack: number; hpAfter: number; hpMax: number };
 }
@@ -104,7 +107,7 @@ function owned(s: Awaited<ReturnType<typeof getSettings>>, state: WorldState) {
   return effectiveLists([...s.armorLoot, ...state.loot.filter((l) => !s.armorLoot.includes(l))], s.purchases, dismantled(s.forgeLog));
 }
 
-function lootCtx(game: GameState, s: Awaited<ReturnType<typeof getSettings>>, state: WorldState) {
+export function lootCtx(game: GameState, s: Awaited<ReturnType<typeof getSettings>>, state: WorldState) {
   const o = owned(s, state);
   return { rankLevel: game.rank.rank.level, defeatedBossIds: game.campaign.defeated.map((d) => d.boss.id), loot: o.loot, purchases: o.purchases, cooking: game.cooking };
 }
@@ -120,7 +123,7 @@ function withPity(loot: string[], log: WorldEvent[], key: string, game: GameStat
 
 /** Waffen-Beute: Chance je Quelle, Fenster der Region, nichts doppelt */
 export const WEAPON_DROP_CHANCE = { gegner: 0.15, elite: 0.5, truhe: 0.35, boss: 1 } as const;
-function weaponDrop(key: string, source: keyof typeof WEAPON_DROP_CHANCE, regionIdx: number, game: GameState, s: Awaited<ReturnType<typeof getSettings>>, state: WorldState): string[] {
+export function weaponDrop(key: string, source: keyof typeof WEAPON_DROP_CHANCE, regionIdx: number, game: GameState, s: Awaited<ReturnType<typeof getSettings>>, state: WorldState): string[] {
   if (hash(`${key}#waffe`) >= WEAPON_DROP_CHANCE[source]) return [];
   const o = owned(s, state);
   const ctx = { classId: s.hero?.classId, purchases: o.purchases, loot: o.loot, defeatedBossIds: game.campaign.defeated.map((d) => d.boss.id), badgeTiers: badgeTiers(game.badges), bossOfRegion: bossOfRegionId };
@@ -190,7 +193,7 @@ export async function openChest(nodeId: string, game: GameState) {
 }
 
 /** Belagerung: ein Angriff pro Tag, höchstens ein Viertel der Boss-LP. */
-export async function siege(nodeId: string, game: GameState): Promise<FightOutcome> {
+export async function siege(nodeId: string, game: GameState, engines: EngineId[] = []): Promise<FightOutcome> {
   const { s, log, state, ap } = await load(game);
   const n = nodeById(nodeId);
   if (!n || n.type !== 'hauptstadt' || !n.region) throw new Error('Hier residiert kein Boss.');
@@ -206,7 +209,17 @@ export async function siege(nodeId: string, game: GameState): Promise<FightOutco
   const foe = foeFor(n.region, 'hauptstadt', bossOfRegion(r).name);
   const kg = trainedToday(game, d);
   const left = foe.hp - (state.bossDmg.get(n.region) ?? 0);
-  const result = simulateFight(hero, foe, `${nodeId}|${at}`, { kampfgeist: kg, foeHp: left });
+  // Belagerungsgeräte aus der Werkstatt (je Art höchstens eins)
+  const stock = companyState(log).engines;
+  const use = [...new Set(engines)];
+  for (const g of use) if (stock[g] <= 0) throw new Error(`Kein ${engineById(g).name} auf Vorrat.`);
+  const result = simulateFight(hero, foe, `${nodeId}|${at}`, {
+    kampfgeist: kg,
+    foeHp: left,
+    ...(use.includes('rammbock') ? { atkMul: ENGINE_EFFECT.rammbock } : {}),
+    ...(use.includes('katapult') ? { capPct: ENGINE_EFFECT.katapult } : {}),
+    ...(use.includes('turm') ? { shieldPct: ENGINE_EFFECT.turm } : {}),
+  });
   const killed = result.foeHpEnd <= 0;
   const loot = killed ? [...rollLoot(`${nodeId}|${at}`, 1, lootCtx(game, s, state), 0, lootSets(regionIndex(n.region), 'boss')), ...weaponDrop(`${nodeId}|${at}`, 'boss', regionIndex(n.region), game, s, state)] : [];
   const ri = regionIndex(n.region);
@@ -220,10 +233,10 @@ export async function siege(nodeId: string, game: GameState): Promise<FightOutco
   // Held gefallen: der Boss erholt sich bis zum nächsten Checkpoint (Etappen sichern den Fortschritt)
   const fell = !killed && result.heroHpEnd <= 0;
   const heal = fell ? healToCheckpoint(result.foeHpEnd, foe.hp) - result.foeHpEnd : 0;
-  await append(log, { k: 'siege', at, date: d, node: nodeId, ap: AP_COST.siege, dmg: result.dealt, killed, loot, denare, mats, hpBefore: left, hpMax: foe.hp, ...(heal > 0 ? { heal } : {}), ...(recipe ? { recipe } : {}) }, loot);
+  await append(log, { k: 'siege', at, date: d, node: nodeId, ap: AP_COST.siege, dmg: result.dealt, killed, loot, denare, mats, hpBefore: left, hpMax: foe.hp, ...(heal > 0 ? { heal } : {}), ...(recipe ? { recipe } : {}), ...(use.length ? { engines: use } : {}) }, loot);
   // Analyse auch bei Belagerungen, die deutlich unter dem möglichen Tagesschaden blieben
-  const weak = !killed && result.dealt < Math.ceil(foe.hp * 0.25) * 0.6;
-  return { foe, hero, result, loot, denare, mats, kampfgeist: kg, regionName: r.name, bossHpMax: foe.hp, killed, stages: stages.map((st) => `${st.name} (${Math.round(st.at * 100)} %)`), analysis: weak ? analysis(game, s, ri, hero, kg, result.form) : undefined, recipe, siegeAt: at, ...(heal > 0 ? { healed: heal } : {}) };
+  const weak = !killed && result.dealt < Math.ceil(foe.hp * (use.includes('katapult') ? ENGINE_EFFECT.katapult : 0.25)) * 0.6;
+  return { foe, hero, result, loot, denare, mats, kampfgeist: kg, regionName: r.name, bossHpMax: foe.hp, killed, stages: stages.map((st) => `${st.name} (${Math.round(st.at * 100)} %)`), analysis: weak ? analysis(game, s, ri, hero, kg, result.form) : undefined, recipe, siegeAt: at, ...(heal > 0 ? { healed: heal } : {}), ...(use.length ? { engines: use.map((g) => engineById(g).name) } : {}) };
 }
 
 /**

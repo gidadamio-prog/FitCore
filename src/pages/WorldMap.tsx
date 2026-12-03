@@ -37,6 +37,8 @@ import {
 } from '@/domain/world';
 import { fight, openChest, siege, travel } from '@/data/worldRepo';
 import { CampaignTab } from './game/CampaignTab';
+import { ENGINES, companyState, type EngineId } from '@/domain/company';
+import { EngineArt } from '@/components/rpg/CompanyArt';
 import { useMusicScene } from '@/stores/music';
 
 const SCALE = 0.7;
@@ -287,6 +289,9 @@ function NodeSheet({
   const foe = n.region && (n.type === 'gegner' || n.type === 'elite' || n.type === 'hauptstadt') ? foeFor(n.region, n.type, n.type === 'hauptstadt' ? bossOfRegion(region!).name : n.name) : null;
   const chance = foe && stats && n.type !== 'hauptstadt' ? winChance(stats, foe, kg) : null;
   const bossLeft = n.type === 'hauptstadt' && n.region && foe ? foe.hp - Math.min(foe.hp, w.bossDmg.get(n.region) ?? 0) : null;
+  const { worldLog } = useSettings();
+  const stock = companyState(worldLog).engines;
+  const [useEngines, setUseEngines] = useState<EngineId[]>([]);
 
   return (
     <Sheet open onClose={onClose} title={n.name}>
@@ -388,6 +393,32 @@ function NodeSheet({
                   Öffnen · {AP_COST.chest} AP
                 </Button>
               ))}
+            {n.type === 'hauptstadt' && region && !w.conquered.has(region.id) && ENGINES.some((g) => stock[g.id] > 0) && (
+              <div className="space-y-1.5" data-testid="siege-engines">
+                <div className="text-xs font-semibold text-muted">Belagerungsgeräte einsetzen</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {ENGINES.filter((g) => stock[g.id] > 0).map((g) => {
+                    const on = useEngines.includes(g.id);
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setUseEngines((u) => (on ? u.filter((x) => x !== g.id) : [...u, g.id]))}
+                        className={cn('flex items-center gap-1.5 rounded-xl border px-2 py-1 text-left text-xs', on ? 'border-gold bg-gold/15' : 'border-transparent bg-fg/[0.05]')}
+                        data-testid={`use-engine-${g.id}`}
+                      >
+                        <EngineArt id={g.id} size={34} />
+                        <span>
+                          <b>{g.name}</b> ×{stock[g.id]}
+                          <span className="block text-[10px] text-muted">{g.text}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             {n.type === 'hauptstadt' && region && !w.conquered.has(region.id) && (
               <Button
                 className="w-full"
@@ -395,7 +426,7 @@ function NodeSheet({
                 data-testid="siege"
                 onClick={() =>
                   run(async () => {
-                    const o = await siege(id, game);
+                    const o = await siege(id, game, useEngines);
                     onClose();
                     showFight(o);
                   })
