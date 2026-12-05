@@ -281,10 +281,10 @@ export async function learnTalents(add: string[], game: GameState) {
   const s = await getSettings();
   if (!s.hero) throw new Error('Erschaffe zuerst deinen Helden.');
   const level = game.level.level;
-  const cur = heroTalents(s.hero, level);
+  const cur = heroTalents(s.hero, level, game.talentBonus.total);
   const next = [...cur.talents];
   for (const id of add) {
-    const ok = canAllocate(id, next, level);
+    const ok = canAllocate(id, next, level, game.talentBonus.total);
     if (!ok.ok) throw new Error(ok.reason);
     next.push(id);
   }
@@ -300,7 +300,7 @@ export async function setSkills(skills: string[], game: GameState) {
   const s = await getSettings();
   if (!s.hero) throw new Error('Erschaffe zuerst deinen Helden.');
   const level = game.level.level;
-  const talents = sanitizeTalents(s.hero.talents, level);
+  const talents = sanitizeTalents(s.hero.talents, level, game.talentBonus.total);
   if (skills.length > skillSlots(level)) throw new Error(`Nur ${skillSlots(level)} Plätze.`);
   const clean = sanitizeSkills(skills, talents, level);
   await setSetting('hero', { ...s.hero, talents, skills: clean });
@@ -311,7 +311,7 @@ export async function setSkills(skills: string[], game: GameState) {
 export async function resetTalents(game: GameState) {
   const s = await getSettings();
   if (!s.hero) throw new Error('Erschaffe zuerst deinen Helden.');
-  const talents = sanitizeTalents(s.hero.talents, game.level.level);
+  const talents = sanitizeTalents(s.hero.talents, game.level.level, game.talentBonus.total);
   if (!talents.length) throw new Error('Noch nichts gelernt.');
   const price = respecCost(talents.length, talentResets(s.purchases));
   const { balance } = denare(game.xp, s.purchases, game.bonusDenare, extraPrices(s.purchases));

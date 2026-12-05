@@ -8,6 +8,7 @@ import { gearGaps, heroStatsFor, trainedToday } from '@/domain/gear';
 import { badgeTiers, bossOfRegionId } from '@/domain/equipment';
 import { pickWeapon, weaponLootIds } from '@/domain/weapons';
 import { knownRecipes, rollRecipe } from '@/domain/affixes';
+import { TRIAL_AP, TRIAL_DENARE, trialAt, trialProgress } from '@/domain/trials';
 import { ENGINE_EFFECT, companyState, engineById, type EngineId } from '@/domain/company';
 import { PITY, addMats, dismantled, matBalance, effectiveLists, lootDrought, matsFor, type Mats } from '@/domain/forge';
 import {
@@ -272,4 +273,18 @@ export async function retreatSiege(siegeAt: string, dealtSoFar: number): Promise
     { k: 'retreat', at, date: today(), node: e.node, ap: -e.ap, loot: [], denare: keepDenare - e.denare, mats: addMats(keepMats, e.mats ?? {}, -1), ref: siegeAt, dmgBack },
   ]);
   return { apBack: e.ap, hpAfter, hpMax };
+}
+
+/** Prüfung am aktuellen Ort ablegen: Bedingung aus echten Daten erfüllt, 2 AP → +1 Talentpunkt und ein paar Denare */
+export async function completeTrial(nodeId: string, game: GameState) {
+  const { log, state, ap } = await load(game);
+  const def = trialAt(nodeId);
+  if (!def) throw new Error('Hier gibt es keine Prüfung.');
+  if (state.pos !== nodeId) throw new Error('Geh zuerst dorthin.');
+  if (state.trials.has(nodeId)) throw new Error('Diese Prüfung hast du schon bestanden.');
+  const p = trialProgress(def, game.facts, today());
+  if (!p.met) throw new Error(`Noch nicht geschafft: ${p.progress}/${p.need} ${def.unit}. ${def.text}`);
+  needAp(ap, TRIAL_AP);
+  await append(log, { k: 'trial', at: new Date().toISOString(), date: today(), node: nodeId, ap: TRIAL_AP, loot: [], denare: TRIAL_DENARE, trial: def.id });
+  return { def, denare: TRIAL_DENARE };
 }

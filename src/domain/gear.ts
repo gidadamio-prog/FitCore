@@ -7,13 +7,13 @@ import type { Hero } from './rpg';
 import { dismantled, forgeLevels, upgradeCost, type ForgeEvent, type Mat } from './forge';
 import { affixMods } from './affixes';
 import { weaponById, weaponInterval } from './weapons';
-import { kitFor, sanitizeSkills, sanitizeTalents, talentPoints, talentStatBonus, skillSlots, unlockedSkills, type SkillId } from './talents';
+import { kitFor, sanitizeSkills, sanitizeTalents, talentBudget, talentStatBonus, skillSlots, unlockedSkills, type SkillId } from './talents';
 
 /** Gelernte Talente und ausgerüstete Fähigkeiten des Helden (bereinigt); ohne gespeicherte Auswahl: freigeschaltete der Reihe nach */
-export function heroTalents(hero: Hero, level: number): { talents: string[]; skills: SkillId[]; free: number; freeSlots: number } {
-  const talents = sanitizeTalents(hero.talents, level);
+export function heroTalents(hero: Hero, level: number, bonus = 0): { talents: string[]; skills: SkillId[]; free: number; freeSlots: number } {
+  const talents = sanitizeTalents(hero.talents, level, bonus);
   const skills = hero.skills ? sanitizeSkills(hero.skills, talents, level) : unlockedSkills(talents).slice(0, skillSlots(level));
-  return { talents, skills, free: talentPoints(level) - talents.length, freeSlots: Math.max(0, Math.min(skillSlots(level), unlockedSkills(talents).length) - skills.length) };
+  return { talents, skills, free: talentBudget(level, bonus) - talents.length, freeSlots: Math.max(0, Math.min(skillSlots(level), unlockedSkills(talents).length) - skills.length) };
 }
 
 export const bossNameById = (id: string) => {
@@ -39,7 +39,7 @@ export function heroStatsFor(game: GameState, hero: Hero, purchases: string[], l
   const worn = new Map(inv.map((o) => [o.def.id, o.worn]));
   const levels = forgeLevels(forgeLog);
   const base = heroStats(game.level.level, loadout, (id) => worn.get(id) ?? null, (id) => levels.get(id) ?? 0);
-  const t = heroTalents(hero, game.level.level);
+  const t = heroTalents(hero, game.level.level, game.talentBonus.total);
   const b = talentStatBonus(t.talents);
   const aff = affixMods(Object.values(loadout), forgeLog);
   // feste Zusatzwerte der Teile (Magieresistenz, Blockchance, Art-Eigenschaft der Waffe …) + variable Eigenschaften
@@ -65,8 +65,8 @@ export function gearGaps(game: GameState, hero: Hero, purchases: string[], loot:
     emptyArmorSlots: armorSlots.filter((sl) => !loadout[sl]).length,
     noWeapon: !loadout.main,
     canForge: equipped.some((id) => (levels.get(id) ?? 0) < 3 && enough(upgradeCost((levels.get(id) ?? 0) + 1, false))),
-    freePoints: heroTalents(hero, game.level.level).free,
-    freeSlots: heroTalents(hero, game.level.level).freeSlots,
+    freePoints: heroTalents(hero, game.level.level, game.talentBonus.total).free,
+    freeSlots: heroTalents(hero, game.level.level, game.talentBonus.total).freeSlots,
   };
 }
 

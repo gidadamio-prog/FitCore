@@ -215,11 +215,45 @@ const SMALL_NAMES: Record<TalentClassId, string> = {
   waldlaeufer: 'Jägerblick',
 };
 
+/** Meisterschaften: mehrstufige Knoten neben dem Weg (bis 5 Punkte), je Klasse eine nahe der Mitte und eine tief im Zweig */
+export const MASTERY_RANKS = 5;
+const MASTERIES: Record<TalentClassId, [{ name: string; mods: Mods }, { name: string; mods: Mods }]> = {
+  krieger: [
+    { name: 'Waffenmeister', mods: { atk: 0.02 } },
+    { name: 'Zähigkeit', mods: { hp: 0.03 } },
+  ],
+  paladin: [
+    { name: 'Schildwall', mods: { def: 0.025, block: 0.006 } },
+    { name: 'Glaubensschild', mods: { res: 0.02, hp: 0.01 } },
+  ],
+  magier: [
+    { name: 'Arkane Meisterschaft', mods: { skill: 0.04 } },
+    { name: 'Zeitfluss', mods: { cdr: 0.015, skill: 0.01 } },
+  ],
+  hexer: [
+    { name: 'Blutpakt', mods: { leech: 0.006, hp: 0.01 } },
+    { name: 'Seelenhunger', mods: { skill: 0.025, leech: 0.003 } },
+  ],
+  assassine: [
+    { name: 'Messerkunst', mods: { critDmg: 0.04, atk: 0.005 } },
+    { name: 'Schattenkunst', mods: { crit: 0.008, dodge: 0.004 } },
+  ],
+  waldlaeufer: [
+    { name: 'Schnelle Sehne', mods: { haste: 0.012, atk: 0.005 } },
+    { name: 'Falkenauge', mods: { crit: 0.006, atk: 0.01 } },
+  ],
+};
+
+/** Fähigkeiten mit Schaden lassen sich bis Rang 3 verstärken: +20 % Schaden dieser Fähigkeit je weiterem Rang */
+export const SKILL_RANKS = 3;
+export const SKILL_RANK_BONUS = 0.2;
+export const skillRankable = (id: SkillId) => !!skillById(id)?.type;
+
 // ---------------------------------------------------------------------------
 // Baum
 // ---------------------------------------------------------------------------
 
-export type TalentKind = 'start' | 'klein' | 'bruecke' | 'notable' | 'faehigkeit' | 'schlussstein';
+export type TalentKind = 'start' | 'klein' | 'bruecke' | 'notable' | 'faehigkeit' | 'meister' | 'schlussstein';
 
 export interface TalentNode {
   id: string;
@@ -232,6 +266,8 @@ export interface TalentNode {
   keystone?: KeystoneId;
   /** Mindeststufe zum Freischalten */
   minLevel: number;
+  /** Wie viele Punkte hineinpassen (1 = einfacher Knoten) */
+  maxRank: number;
   x: number;
   y: number;
   links: string[];
@@ -245,7 +281,7 @@ const DEPTH = 46;
 const SIDE = 40;
 
 // Aufbau eines Klassenzweigs: Schlüssel, Tiefe, seitlicher Versatz, Art, Vorgänger
-type Spec = [key: string, depth: number, side: number, kind: TalentKind | 'A' | 'B' | 'C' | 'R' | 'N1' | 'N2' | 'N3', parents: string[]];
+type Spec = [key: string, depth: number, side: number, kind: TalentKind | 'A' | 'B' | 'C' | 'R' | 'N1' | 'N2' | 'N3' | 'M1' | 'M2', parents: string[]];
 const BRANCH: Spec[] = [
   ['a1', 1, 0, 'klein', ['@']],
   ['a2', 2, 0, 'klein', ['a1']],
@@ -271,6 +307,11 @@ const BRANCH: Spec[] = [
   ['q', 15, 0, 'klein', ['n3', 'n4']],
   ['K', 16, 0, 'schlussstein', ['q']],
 ];
+/** Meisterschaften liegen neben dem Weg – nicht Teil des typischen Ausbaus */
+const MASTERY_SPECS: Spec[] = [
+  ['M1', 1.7, -1.1, 'M1', ['a1']],
+  ['M2', 10.2, 1.35, 'M2', ['m2']],
+];
 
 const half = (a: Mods, b: Mods): Mods => {
   const out: Mods = {};
@@ -287,7 +328,7 @@ function buildTree(): TalentNode[] {
     nodes.get(a)!.links.push(b);
     nodes.get(b)!.links.push(a);
   };
-  nodes.set(START_TALENT, { id: START_TALENT, kind: 'start', cls: [], name: 'Ursprung', mods: {}, minLevel: 1, x: 0, y: 0, links: [] });
+  nodes.set(START_TALENT, { id: START_TALENT, kind: 'start', cls: [], name: 'Ursprung', mods: {}, minLevel: 1, maxRank: 1, x: 0, y: 0, links: [] });
   const pos = (angle: number, depth: number, side: number) => {
     const t = (angle * Math.PI) / 180;
     // seitlich (im Uhrzeigersinn = Richtung nächste Klasse)
@@ -297,17 +338,20 @@ function buildTree(): TalentNode[] {
     const skills = SKILLS.filter((s) => s.cls === c.id);
     const notables = NOTABLES[c.id];
     const ks = KEYSTONES.find((k) => k.cls === c.id)!;
-    for (const [key, depth, side, kind, parents] of BRANCH) {
+    for (const [key, depth, side, kind, parents] of [...BRANCH, ...MASTERY_SPECS]) {
       const id = `${c.id}-${key}`;
-      const base = { id, cls: [c.id], links: [] as string[], ...pos(c.angle, depth, side) };
+      const base = { id, cls: [c.id], links: [] as string[], maxRank: 1, ...pos(c.angle, depth, side) };
       let node: TalentNode;
       if (kind === 'R') {
         const sr = skills.find((x) => x.tier === 'r')!;
-        node = { ...base, kind: 'faehigkeit', name: sr.name, mods: {}, skill: sr.id, minLevel: TIER_LEVEL.r };
+        node = { ...base, kind: 'faehigkeit', name: sr.name, mods: {}, skill: sr.id, minLevel: TIER_LEVEL.r, maxRank: skillRankable(sr.id) ? SKILL_RANKS : 1 };
       } else if (kind === 'A' || kind === 'B' || kind === 'C') {
         const tier = kind === 'A' ? 1 : kind === 'B' ? 2 : 3;
         const s = skills.find((x) => x.tier === tier)!;
-        node = { ...base, kind: 'faehigkeit', name: s.name, mods: {}, skill: s.id, minLevel: TIER_LEVEL[tier] };
+        node = { ...base, kind: 'faehigkeit', name: s.name, mods: {}, skill: s.id, minLevel: TIER_LEVEL[tier], maxRank: skillRankable(s.id) ? SKILL_RANKS : 1 };
+      } else if (kind === 'M1' || kind === 'M2') {
+        const m = MASTERIES[c.id][kind === 'M1' ? 0 : 1];
+        node = { ...base, kind: 'meister', name: m.name, mods: m.mods, minLevel: kind === 'M1' ? 1 : TIER_LEVEL[2], maxRank: MASTERY_RANKS };
       } else if (kind === 'N1' || kind === 'N2' || kind === 'N3') {
         const n = notables[Number(kind[1]) - 1]!;
         node = { ...base, kind: 'notable', name: n.name, mods: n.mods, minLevel: 1 };
@@ -326,12 +370,12 @@ function buildTree(): TalentNode[] {
     const mods = half(c.small, n.small);
     const name = HYBRID_NAMES[`${c.id}+${n.id}`] ?? HYBRID_NAMES[`${n.id}+${c.id}`] ?? 'Brücke';
     const mid = c.angle + 30;
-    const inner = { id: `bruecke-${c.id}-innen`, kind: 'bruecke' as const, cls: [c.id, n.id], name: `Pfad des ${name}s`, mods, minLevel: 1, links: [], ...pos(mid, 5.6, 0) };
+    const inner = { id: `bruecke-${c.id}-innen`, kind: 'bruecke' as const, cls: [c.id, n.id], name: `Pfad des ${name}s`, mods, minLevel: 1, maxRank: 1, links: [], ...pos(mid, 5.6, 0) };
     nodes.set(inner.id, inner);
     link(inner.id, `${c.id}-r2`);
     link(inner.id, `${n.id}-l2`);
-    const o1 = { id: `bruecke-${c.id}-aussen1`, kind: 'bruecke' as const, cls: [c.id, n.id], name: `Pfad des ${name}s`, mods, minLevel: 1, links: [], ...pos(mid - 9, 13.6, 0) };
-    const o2 = { id: `bruecke-${c.id}-aussen2`, kind: 'bruecke' as const, cls: [c.id, n.id], name: `Pfad des ${name}s`, mods, minLevel: 1, links: [], ...pos(mid + 9, 13.6, 0) };
+    const o1 = { id: `bruecke-${c.id}-aussen1`, kind: 'bruecke' as const, cls: [c.id, n.id], name: `Pfad des ${name}s`, mods, minLevel: 1, maxRank: 1, links: [], ...pos(mid - 9, 13.6, 0) };
+    const o2 = { id: `bruecke-${c.id}-aussen2`, kind: 'bruecke' as const, cls: [c.id, n.id], name: `Pfad des ${name}s`, mods, minLevel: 1, maxRank: 1, links: [], ...pos(mid + 9, 13.6, 0) };
     nodes.set(o1.id, o1);
     nodes.set(o2.id, o2);
     link(o1.id, `${c.id}-n2`);
@@ -349,51 +393,86 @@ export const talentById = (id: string) => BY_ID.get(id);
 // Punkte, Plätze, Regeln
 // ---------------------------------------------------------------------------
 
-/** Talentpunkte: Stufe + 1 (ein frischer Held erreicht mit Stufe 2 seine erste Fähigkeit) */
+/** Talentpunkte aus Stufen: Stufe + 1 (ein frischer Held erreicht mit Stufe 2 seine erste Fähigkeit) */
 export const talentPoints = (level: number) => Math.max(0, level + 1);
+/** Zusätzliche Talentpunkte: 2 je eroberter Hauptstadt, 1 je bestandener Prüfung auf der Karte */
+export const BOSS_TALENT_POINTS = 2;
+export const talentBudget = (level: number, bonus = 0) => talentPoints(level) + Math.max(0, bonus);
+
+/** Punkte je Knoten (mehrstufige Knoten stehen mehrfach in der Liste) */
+export function rankCounts(ids: readonly string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const id of ids) out.set(id, (out.get(id) ?? 0) + 1);
+  return out;
+}
+/** Ränge der Fähigkeiten (für den Kampf) */
+export function skillRanks(ids: readonly string[]): Partial<Record<SkillId, number>> {
+  const out: Partial<Record<SkillId, number>> = {};
+  for (const [id, n] of rankCounts(ids)) {
+    const sk = BY_ID.get(id)?.skill;
+    if (sk) out[sk] = n;
+  }
+  return out;
+}
+/** Schadensfaktor einer Fähigkeit aus ihrem Rang */
+export const skillRankMul = (rank: number | undefined) => 1 + SKILL_RANK_BONUS * Math.max(0, (rank ?? 1) - 1);
 /** Fähigkeitsplätze: 3, ab Stufe 50 vier */
 export const SLOT_LEVEL4 = 50;
 export const skillSlots = (level: number) => (level >= SLOT_LEVEL4 ? 4 : 3);
 
 /** Gültige Auswahl: bekannte Knoten, ohne Start, alles mit dem Ursprung verbunden, Stufe passt, nicht zu viele Punkte */
-export function sanitizeTalents(ids: readonly string[] | undefined, level: number): string[] {
-  const want = new Set((ids ?? []).filter((id) => id !== START_TALENT && BY_ID.has(id) && BY_ID.get(id)!.minLevel <= level));
-  // nur, was zusammenhängend am Ursprung hängt, in der gespeicherten Reihenfolge, bis die Punkte reichen
+export function sanitizeTalents(ids: readonly string[] | undefined, level: number, bonus = 0): string[] {
+  const order = (ids ?? []).filter((id) => id !== START_TALENT && BY_ID.has(id) && BY_ID.get(id)!.minLevel <= level);
+  // nur, was zusammenhängend am Ursprung hängt, in der gespeicherten Reihenfolge, bis die Punkte reichen;
+  // weitere Ränge eines Knotens zählen erst, wenn er selbst gelernt ist
   const reach = new Set<string>([START_TALENT]);
   const out: string[] = [];
-  const budget = talentPoints(level);
+  const count = new Map<string, number>();
+  const used = new Array<boolean>(order.length).fill(false);
+  const budget = talentBudget(level, bonus);
   let changed = true;
-  const order = (ids ?? []).filter((id) => want.has(id));
   while (changed && out.length < budget) {
     changed = false;
-    for (const id of order) {
-      if (reach.has(id) || out.length >= budget) continue;
-      if (BY_ID.get(id)!.links.some((l) => reach.has(l))) {
+    order.forEach((id, i) => {
+      if (used[i] || out.length >= budget) return;
+      const n = BY_ID.get(id)!;
+      const c = count.get(id) ?? 0;
+      if (c >= n.maxRank) {
+        used[i] = true;
+        return;
+      }
+      if (c > 0 || n.links.some((l) => reach.has(l))) {
+        used[i] = true;
         reach.add(id);
+        count.set(id, c + 1);
         out.push(id);
         changed = true;
       }
-    }
+    });
   }
   return out;
 }
 
 export type CanAllocate = { ok: true; reason?: undefined } | { ok: false; reason: string };
 
-export function canAllocate(id: string, allocated: readonly string[], level: number): CanAllocate {
+export function canAllocate(id: string, allocated: readonly string[], level: number, bonus = 0): CanAllocate {
   const n = BY_ID.get(id);
   if (!n || n.kind === 'start') return { ok: false, reason: 'Der Ursprung ist immer aktiv.' };
-  if (allocated.includes(id)) return { ok: false, reason: 'Schon gelernt.' };
+  const have = allocated.filter((x) => x === id).length;
+  if (have >= n.maxRank) return { ok: false, reason: n.maxRank > 1 ? `Voll ausgebaut (${n.maxRank}/${n.maxRank}).` : 'Schon gelernt.' };
   if (n.minLevel > level) return { ok: false, reason: `Ab Heldenstufe ${n.minLevel}` };
-  if (allocated.length >= talentPoints(level)) return { ok: false, reason: 'Keine Talentpunkte frei – jede Stufe bringt einen neuen.' };
-  const have = new Set([START_TALENT, ...allocated]);
-  if (!n.links.some((l) => have.has(l))) return { ok: false, reason: 'Nur angrenzend an gelernte Knoten.' };
+  if (allocated.length >= talentBudget(level, bonus)) return { ok: false, reason: 'Keine Talentpunkte frei – Stufen, Bosse und Prüfungen auf der Karte bringen neue.' };
+  if (have > 0) return { ok: true };
+  const got = new Set([START_TALENT, ...allocated]);
+  if (!n.links.some((l) => got.has(l))) return { ok: false, reason: 'Nur angrenzend an gelernte Knoten.' };
   return { ok: true };
 }
 
 /** Kann der Knoten wieder weg, ohne dass der Rest den Anschluss verliert? (nur im Entwurf vor dem Übernehmen) */
 export function canRemove(id: string, allocated: readonly string[]): boolean {
   if (!allocated.includes(id)) return false;
+  // weitere Ränge darf man immer zurücknehmen
+  if (allocated.filter((x) => x === id).length > 1) return true;
   const rest = allocated.filter((x) => x !== id);
   const reach = new Set([START_TALENT]);
   const queue = [START_TALENT];
@@ -423,8 +502,37 @@ export function sumMods(ids: readonly string[]): Required<Mods> {
   return out;
 }
 
-export const unlockedSkills = (ids: readonly string[]) => ids.map((id) => BY_ID.get(id)?.skill).filter((s): s is SkillId => !!s);
-export const activeKeystones = (ids: readonly string[]) => ids.map((id) => BY_ID.get(id)?.keystone).filter((s): s is KeystoneId => !!s);
+export const unlockedSkills = (ids: readonly string[]) => [...new Set(ids)].map((id) => BY_ID.get(id)?.skill).filter((s): s is SkillId => !!s);
+export const activeKeystones = (ids: readonly string[]) => [...new Set(ids)].map((id) => BY_ID.get(id)?.keystone).filter((s): s is KeystoneId => !!s);
+
+/**
+ * Kürzester Weg zu einem Knoten über noch nicht gelernte Knoten (für „Weg planen“): Liste der Knoten in Lernreihenfolge
+ * (ohne die schon gelernten), oder null, wenn er nicht erreichbar ist. Knoten über der Heldenstufe sind gesperrt.
+ */
+export function pathTo(id: string, allocated: readonly string[], level: number): string[] | null {
+  const target = BY_ID.get(id);
+  if (!target || target.minLevel > level) return null;
+  const got = new Set([START_TALENT, ...allocated]);
+  if (got.has(id)) return [];
+  const prev = new Map<string, string>();
+  const queue = [...got];
+  for (const g of got) prev.set(g, '');
+  while (queue.length) {
+    const cur = queue.shift()!;
+    if (cur === id) break;
+    for (const l of BY_ID.get(cur)!.links) {
+      if (prev.has(l)) continue;
+      const n = BY_ID.get(l)!;
+      if (n.minLevel > level) continue;
+      prev.set(l, cur);
+      queue.push(l);
+    }
+  }
+  if (!prev.has(id)) return null;
+  const out: string[] = [];
+  for (let c = id; c && !got.has(c); c = prev.get(c)!) out.unshift(c);
+  return out;
+}
 
 /** Ausgerüstete Fähigkeiten: nur freigeschaltete, ohne Doppel, höchstens so viele wie Plätze */
 export function sanitizeSkills(skills: readonly string[] | undefined, talents: readonly string[], level: number): SkillId[] {
@@ -471,6 +579,8 @@ export interface Kit {
   interval: number;
   skills: SkillId[];
   keystones: KeystoneId[];
+  /** Ränge der Fähigkeiten (fehlt = Rang 1) */
+  ranks?: Partial<Record<SkillId, number>>;
 }
 
 /** Standard-Angriffsabstand (Sekunden) – Waffenschaden ist auf diesen Takt bezogen */
@@ -494,6 +604,7 @@ export function kitFor(talents: readonly string[], skills: readonly SkillId[], e
     interval,
     skills: [...skills],
     keystones: activeKeystones(talents),
+    ranks: skillRanks(talents),
   };
 }
 

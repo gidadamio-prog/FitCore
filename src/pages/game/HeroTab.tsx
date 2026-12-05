@@ -19,7 +19,7 @@ import { combatClass } from '@/domain/talents';
 /** Hinweis auf freie Talentpunkte und leere Fähigkeitsplätze */
 function TalentCallout({ hero, game }: { hero: Hero; game: GameState }) {
   const nav = useNavigate();
-  const t = heroTalents(hero, game.level.level);
+  const t = heroTalents(hero, game.level.level, game.talentBonus.total);
   if (t.free <= 0 && t.freeSlots <= 0) return null;
   return (
     <button type="button" onClick={() => nav('/held?tab=talente')} className="flex w-full items-center gap-3 rounded-2xl border border-gold/40 bg-gold/10 p-3 text-left" data-testid="talent-callout">
@@ -129,7 +129,7 @@ export function HeroSummary({ hero, game, compact = false }: { hero: Hero; game:
           {hero.title && <span className="ml-1 text-sm font-normal text-gold">{hero.title}</span>}
         </div>
         <div className="text-xs text-muted">
-          {combatClass(heroTalents(hero, lv.level).talents).main ? `${combatClass(heroTalents(hero, lv.level).talents).name} · ` : ''}
+          {combatClass(heroTalents(hero, lv.level, game.talentBonus.total).talents).main ? `${combatClass(heroTalents(hero, lv.level, game.talentBonus.total).talents).name} · ` : ''}
           {cls?.name} · <span data-testid="hero-level">Stufe {lv.level}</span> · Kampfwert <span data-testid="battle-score">{fmt(score)}</span>
         </div>
         <Progress className="mt-2" value={lv.progress * 100} max={100} label="Fortschritt zur nächsten Stufe" />

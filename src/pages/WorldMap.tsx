@@ -35,7 +35,10 @@ import {
   type WorldNode,
   regionIndex,
 } from '@/domain/world';
-import { fight, openChest, siege, travel } from '@/data/worldRepo';
+import { completeTrial, fight, openChest, siege, travel } from '@/data/worldRepo';
+import { TRIAL_AP, TRIAL_DENARE, trialAt, trialProgress } from '@/domain/trials';
+import { TrialArt, trialColor } from '@/components/rpg/TrialArt';
+import { sfx } from '@/audio/sfx';
 import { CampaignTab } from './game/CampaignTab';
 import { ENGINES, companyState, type EngineId } from '@/domain/company';
 import { EngineArt } from '@/components/rpg/CompanyArt';
@@ -212,6 +215,15 @@ export function WorldMap() {
                 <text textAnchor="middle" dominantBaseline="central" fontSize={big ? 28 : 20}>
                   {locked ? '🔒' : ICON[n.type]}
                 </text>
+                {trialAt(n.id) && !locked && (
+                  <g transform="translate(17 -19)" data-testid={`trial-marker-${n.id}`} data-done={w.trials.has(n.id) ? '1' : '0'}>
+                    {!w.trials.has(n.id) && <circle r={15} fill="none" stroke={trialColor(trialAt(n.id)!.id)} strokeWidth={2} className="talent-pulse" />}
+                    <circle r={11} fill={w.trials.has(n.id) ? '#f2c14e' : trialColor(trialAt(n.id)!.id)} stroke="#2b1d10" strokeWidth={2.5} />
+                    <text textAnchor="middle" dominantBaseline="central" fontSize={12} fontWeight={800} fill={w.trials.has(n.id) ? '#2b1d10' : '#fff'}>
+                      {w.trials.has(n.id) ? '✓' : '✦'}
+                    </text>
+                  </g>
+                )}
                 {/* Hauptstädte und Heimatstadt sind auf dem Kartenbild schon beschriftet */}
                 {!mapImg && (big || n.type === 'elite') && (
                   <text y={big ? 50 : 40} textAnchor="middle" fontSize="18" fontWeight="700" fill="#2b1d10" stroke="#e9dcb8" strokeWidth="4" paintOrder="stroke">
@@ -347,6 +359,8 @@ function NodeSheet({
           <p className="text-sm text-muted">{n.type === 'start' ? 'Deine Heimatstadt. Von hier aus beginnt die Reise.' : n.type === 'dorf' ? 'Die Leute erzählen von den Gegnern in der Region. Händler und Aufträge folgen bald.' : n.type === 'lager' ? 'Ein sicherer Rastplatz.' : 'Eine Wegkreuzung.'}</p>
         )}
 
+        {trialAt(id) && <TrialCard game={game} id={id} here={here} busy={busy} run={run} onDone={onClose} />}
+
         {/* Aktionen */}
         {!here ? (
           preview && 'path' in preview ? (
@@ -456,6 +470,56 @@ function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; va
         {icon} {label}
       </div>
       <div className="text-base font-bold tabular-nums">{value}</div>
+    </div>
+  );
+}
+
+/** Prüfung an diesem Ort: Bild, Bedingung mit Fortschritt, Ablegen für 2 AP → +1 Talentpunkt */
+function TrialCard({ game, id, here, busy, run, onDone }: { game: GameState; id: string; here: boolean; busy: boolean; run: (fn: () => Promise<unknown>) => Promise<void>; onDone: () => void }) {
+  const def = trialAt(id)!;
+  const w = game.world.state;
+  const done = w.trials.get(id);
+  const p = trialProgress(def, game.facts, today());
+  return (
+    <div className={cn('flex gap-3 rounded-xl border p-2.5', done ? 'border-gold/50 bg-gold/10' : 'bg-fg/[0.03]')} data-testid="trial-card">
+      <TrialArt id={def.id} size={76} done={!!done} />
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-gold">Prüfung · +1 Talentpunkt</div>
+        <div className="font-semibold">{def.name}</div>
+        <p className="text-xs text-muted">{def.text}</p>
+        {done ? (
+          <Badge tone="accent">Bestanden am {formatDate(done)}</Badge>
+        ) : (
+          <>
+            <div className="flex items-center gap-2 text-xs tabular-nums" data-testid="trial-progress">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-fg/10">
+                <div className={cn('h-full', p.met ? 'bg-success' : 'bg-gold')} style={{ width: `${(p.progress / p.need) * 100}%` }} />
+              </div>
+              {p.progress}/{p.need} {def.unit}
+            </div>
+            {here ? (
+              <Button
+                size="sm"
+                className="mt-1 w-full"
+                disabled={busy || !p.met || game.world.ap < TRIAL_AP}
+                data-testid="trial-complete"
+                onClick={() =>
+                  run(async () => {
+                    await completeTrial(id, game);
+                    sfx('celebrate');
+                    toast(`${def.name} bestanden: +1 Talentpunkt · +${TRIAL_DENARE} Denare`, 'success');
+                    onDone();
+                  })
+                }
+              >
+                {p.met ? `Prüfung ablegen · ${TRIAL_AP} AP` : 'Noch nicht erfüllt'}
+              </Button>
+            ) : (
+              <p className="text-[11px] text-muted">Reise hierher, um die Prüfung abzulegen.</p>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

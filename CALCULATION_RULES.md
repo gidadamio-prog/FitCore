@@ -447,3 +447,47 @@ Angerechnete Trainings-kcal (siehe Anrechnungsquote) erhöhen auch die Makroziel
   - Danach gibt es frühestens 14 Tage später wieder AP für eine Vermessung.
   - Die Messmaske und die AP-Hilfe der Karte zeigen, ab wann wieder AP fällig sind.
 - Die Regeln gelten rückwirkend ab Start der Weltkarte. Weil der Speicher pro Tag gedeckelt ist, wächst der Stand dadurch höchstens bis zur Obergrenze.
+
+## Talentbaum 2.0, Prüfungen auf der Karte (1.42.0)
+- **Talentpunkte** = Stufe + 1 + 2 je eroberter Hauptstadt + 1 je bestandener Prüfung. Die Kopfzeile zeigt alle drei Quellen und wie viele Punkte vergeben sind.
+- **Mehrstufige Knoten:** Gespeichert wird je Punkt eine Knoten-ID; ein Knoten mit 3 Rängen steht also dreimal in der Liste.
+  - Weitere Ränge setzen voraus, dass der Knoten selbst gelernt ist.
+  - Ränge lassen sich aus der Planung einzeln zurücknehmen.
+  - **Meisterschaften** (neu, 2 je Klasse, bis 5 Punkte) liegen neben dem Weg. Die erste hängt am ersten Talent und ist ab Stufe 1 erreichbar, die zweite liegt tief im Zweig und ist ab Stufe 15 erreichbar. Die Werte je Punkt addieren sich.
+
+    | Klasse | Meisterschaft 1 (je Punkt) | Meisterschaft 2 (je Punkt) |
+    |---|---|---|
+    | Krieger | Waffenmeister: Angriff +2 % | Zähigkeit: Leben +3 % |
+    | Paladin | Schildwall: Verteidigung +2,5 %, Block +0,6 % | Glaubensschild: Magieresistenz +2 %, Leben +1 % |
+    | Magier | Arkane Meisterschaft: Fähigkeitsschaden +4 % | Zeitfluss: Abklingzeit −1,5 %, Fähigkeitsschaden +1 % |
+    | Hexenmeister | Blutpakt: Lebensraub +0,6 %, Leben +1 % | Seelenhunger: Fähigkeitsschaden +2,5 %, Lebensraub +0,3 % |
+    | Assassine | Messerkunst: Krit-Schaden +4 %, Angriff +0,5 % | Schattenkunst: Krit-Chance +0,8 %, Ausweichen +0,4 % |
+    | Waldläufer | Schnelle Sehne: Tempo +1,2 %, Angriff +0,5 % | Falkenauge: Krit-Chance +0,6 %, Angriff +1 % |
+
+  - **Fähigkeiten mit Schaden** gehen bis Rang 3: +20 % Schaden dieser Fähigkeit je weiterem Rang. Das gilt für Treffer, Seelenfeuer, Heiliges Licht und die Toxische Explosion. Reine Wirkungen ohne eigenen Schaden haben nur einen Rang: Kriegsschrei, Göttlicher Schild, Fluch, Giftklinge, Schattenschritt, Fallensteller.
+- Das Gegner-Soll (Referenz-Held) bleibt beim typischen Weg ohne Bonuspunkte. Bonuspunkte, Meisterschaften und Ränge sind also echter Vorsprung.
+- **Weg planen:** Tippt man einen entfernten Knoten an, sucht der Baum den kürzesten Weg über freie Knoten. Knoten über der Heldenstufe sperren den Weg. Reichen die Punkte, kommt der ganze Weg in die Planung.
+- **Darstellung im Baum:**
+  - farbige Klassenfelder
+  - Ringe für „ab Stufe 15 / 35 / 55“
+  - Namen der großen Knoten beim Hineinzoomen
+  - Rang-Punkte unter Fähigkeiten und „x/5“ in Meisterschaften
+  - Wegvorschau hellblau gestrichelt
+  - Sprung zu jeder Klasse über die Leiste mit den investierten Punkten
+  - Legende unter dem Baum
+- **Prüfungen:** 24 feste Schreine, je zwei pro Region: am Dorf oder Lager (h) und am Kreuzweg (d). Acht Arten, jede dreimal, reihum verteilt:
+
+  | Prüfung | Bedingung |
+  |---|---|
+  | Schrein der Ausdauer | 3 Einheiten (Kraft oder ≥ 20 min Ausdauer) in 7 Tagen |
+  | Heilige Quelle | Trinkziel an 5 von 7 Tagen |
+  | Pilgerpfad | Schrittziel an 4 von 7 Tagen |
+  | Festtafel der Legion | Proteinziel an 4 von 7 Tagen |
+  | Waage der Wahrheit | Gewicht + Körperfett in 14 Tagen |
+  | Altar des Morgenrots | Training vor 9 Uhr in 7 Tagen |
+  | Hain der Ruhe | Schlaf an 5 von 7 Tagen |
+  | Halle der Lehre | Eine nie gemachte Übung in 14 Tagen |
+
+  - Ablegen nur vor Ort, wenn die Bedingung erfüllt ist, für 2 AP. Belohnung: +1 Talentpunkt und 30 Denare, einmal je Schrein.
+  - Auf der Karte trägt der Ort ein Abzeichen (pulsierend offen, golden mit ✓ bestanden).
+  - Im Talent-Reiter listet eine Übersicht die Schreine der betretenen Regionen mit Stand.
