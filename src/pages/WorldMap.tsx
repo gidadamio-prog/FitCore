@@ -3,7 +3,7 @@ import { lootLabel } from '@/domain/armor';
 import { weaponLootLabel } from '@/domain/weapons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Zap, Info, Swords, Shield, Heart, Lock, Flame, ChevronLeft, ListOrdered } from 'lucide-react';
+import { Zap, Info, Swords, Shield, Heart, Lock, Flame, ChevronLeft, ListOrdered, Orbit } from 'lucide-react';
 import { Badge, Button, Card, Sheet, cn, fmt } from '@/components/ui';
 import { useGame } from '@/hooks/game';
 import type { GameState } from '@/domain/gamification';
@@ -22,6 +22,11 @@ import {
   REGIONS,
   RESPAWN_DAYS,
   WORLD,
+  WAYPOINTS,
+  START_NAME,
+  TELEPORT_AP,
+  canTeleport,
+  isWaypoint,
   MAP_H,
   MAP_W,
   blocks,
@@ -35,7 +40,8 @@ import {
   type WorldNode,
   regionIndex,
 } from '@/domain/world';
-import { completeTrial, fight, openChest, siege, travel } from '@/data/worldRepo';
+import { completeTrial, fight, openChest, siege, teleport, travel } from '@/data/worldRepo';
+import { PortalArt } from '@/components/rpg/PortalArt';
 import { TRIAL_AP, TRIAL_DENARE, trialAt, trialProgress } from '@/domain/trials';
 import { TrialArt, trialColor } from '@/components/rpg/TrialArt';
 import { sfx } from '@/audio/sfx';
@@ -70,6 +76,7 @@ export function WorldMap() {
     if (pos.region) setMapRegion(pos.region);
   }, [pos.region, setMapRegion]);
   const [regions, setRegions] = useState(false);
+  const [portals, setPortals] = useState(false);
 
   // Auf den Helden scrollen
   useEffect(() => {
@@ -135,6 +142,9 @@ export function WorldMap() {
             {kg && <Flame className="h-4 w-4 shrink-0 text-gold" aria-label="Kampfgeist aktiv" />}
           </div>
         )}
+        <Button variant="ghost" size="icon" aria-label="Teleport-Schreine" onClick={() => setPortals(true)} data-testid="open-teleport">
+          <Orbit className="h-5 w-5 text-sky-400" />
+        </Button>
         <Button variant="ghost" size="icon" aria-label="Regionen und Bosse" onClick={() => setRegions(true)} data-testid="open-regions">
           <ListOrdered className="h-5 w-5" />
         </Button>
@@ -142,6 +152,7 @@ export function WorldMap() {
           <Info className="h-5 w-5" />
         </Button>
       </div>
+      {portals && <TeleportSheet game={game} busy={busy} run={run} onClose={() => setPortals(false)} onPick={(id) => setSel(id)} />}
       {regions && (
         <Sheet open onClose={() => setRegions(false)} title="Regionen und Bosse">
           <CampaignTab game={game} />
@@ -215,6 +226,12 @@ export function WorldMap() {
                 <text textAnchor="middle" dominantBaseline="central" fontSize={big ? 28 : 20}>
                   {locked ? '🔒' : ICON[n.type]}
                 </text>
+                {isWaypoint(n.id) && (
+                  <g transform="translate(-18 -19)" data-testid={`portal-marker-${n.id}`} data-active={w.visited.has(n.id) ? '1' : '0'}>
+                    <circle r={11} fill={w.visited.has(n.id) ? '#2b78c4' : '#5b6470'} stroke="#0f2238" strokeWidth={2.5} />
+                    <circle r={5.5} fill="none" stroke="#e8f6ff" strokeWidth={2} strokeDasharray="7 4" opacity={w.visited.has(n.id) ? 1 : 0.5} />
+                  </g>
+                )}
                 {trialAt(n.id) && !locked && (
                   <g transform="translate(17 -19)" data-testid={`trial-marker-${n.id}`} data-done={w.trials.has(n.id) ? '1' : '0'}>
                     {!w.trials.has(n.id) && <circle r={15} fill="none" stroke={trialColor(trialAt(n.id)!.id)} strokeWidth={2} className="talent-pulse" />}
@@ -263,6 +280,7 @@ export function WorldMap() {
             Gegnertrupp: {AP_COST.fight} AP · Elite: {AP_COST.elite} AP · Truhe: {AP_COST.chest} AP
           </li>
           <li>Boss belagern: {AP_COST.siege} AP, einmal pro Tag</li>
+          <li>Teleport zu einem aktivierten Schrein: {TELEPORT_AP} AP</li>
         </ul>
         <p className="mt-3 text-xs text-muted">
           Kampfgeist: An Tagen mit Training kämpfst du mit +15 % Angriff. Heute verdient: {game.world.apToday} AP.
@@ -359,6 +377,7 @@ function NodeSheet({
           <p className="text-sm text-muted">{n.type === 'start' ? 'Deine Heimatstadt. Von hier aus beginnt die Reise.' : n.type === 'dorf' ? 'Die Leute erzählen von den Gegnern in der Region. Händler und Aufträge folgen bald.' : n.type === 'lager' ? 'Ein sicherer Rastplatz.' : 'Eine Wegkreuzung.'}</p>
         )}
 
+        {isWaypoint(id) && <PortalCard game={game} id={id} here={here} busy={busy} run={run} onDone={onClose} />}
         {trialAt(id) && <TrialCard game={game} id={id} here={here} busy={busy} run={run} onDone={onClose} />}
 
         {/* Aktionen */}
@@ -521,5 +540,92 @@ function TrialCard({ game, id, here, busy, run, onDone }: { game: GameState; id:
         )}
       </div>
     </div>
+  );
+}
+
+/** Teleport-Schrein an diesem Ort: aktiv nach dem ersten Besuch, Sprung von überall für 2 AP */
+function PortalCard({ game, id, here, busy, run, onDone }: { game: GameState; id: string; here: boolean; busy: boolean; run: (fn: () => Promise<unknown>) => Promise<void>; onDone: () => void }) {
+  const w = game.world.state;
+  const active = w.visited.has(id);
+  const can = canTeleport(w, id, game.level.level);
+  return (
+    <div className={cn('flex items-center gap-3 rounded-xl border p-2.5', active ? 'border-sky-400/40 bg-sky-400/[0.07]' : 'bg-fg/[0.03]')} data-testid="portal-card">
+      <PortalArt size={64} active={active} />
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-sky-400">Teleport-Schrein</div>
+        <p className="text-xs text-muted">{active ? 'Aktiviert – von überall auf der Karte erreichbar.' : 'Erreiche ihn einmal zu Fuß, dann kannst du jederzeit hierher springen.'}</p>
+        {here ? (
+          <p className="text-[11px] text-muted">Du stehst am Schrein. Über das Wirbel-Symbol oben springst du zu jedem anderen aktivierten Schrein.</p>
+        ) : (
+          active && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="w-full"
+              disabled={busy || !can.ok || game.world.ap < TELEPORT_AP}
+              data-testid="teleport"
+              onClick={() =>
+                run(async () => {
+                  await teleport(id, game);
+                  sfx('item');
+                  toast(`Teleportiert nach ${nodeById(id)!.name}`, 'success');
+                  onDone();
+                })
+              }
+            >
+              <Orbit className="h-4 w-4" /> Teleportieren · {TELEPORT_AP} AP
+            </Button>
+          )
+        )}
+        {!here && active && !can.ok && <p className="text-[11px] text-warn">{can.reason}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** Liste aller Teleport-Schreine: aktivierte zum Springen, die anderen als Ausblick */
+function TeleportSheet({ game, busy, run, onClose, onPick }: { game: GameState; busy: boolean; run: (fn: () => Promise<unknown>) => Promise<void>; onClose: () => void; onPick: (id: string) => void }) {
+  const w = game.world.state;
+  const seen = revealed(w);
+  return (
+    <Sheet open onClose={onClose} title="Teleport-Schreine">
+      <p className="mb-2 text-sm text-muted">In jedem Feldlager und in {START_NAME} steht ein Schrein. Einmal zu Fuß erreicht, springst du von überall dorthin – für {TELEPORT_AP} AP statt des langen Wegs.</p>
+      <ul className="space-y-1.5" data-testid="teleport-list">
+        {WAYPOINTS.filter((id) => seen.has(id) || w.visited.has(id)).map((id) => {
+          const n = nodeById(id)!;
+          const r = n.region ? regionById(n.region) : undefined;
+          const active = w.visited.has(id);
+          const here = w.pos === id;
+          const can = canTeleport(w, id, game.level.level);
+          return (
+            <li key={id} className={cn('flex items-center gap-2 rounded-xl border p-1.5', here && 'border-sky-400/50 bg-sky-400/10')} data-testid={`teleport-row-${id}`}>
+              <PortalArt size={40} active={active} />
+              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => { onPick(id); onClose(); }}>
+                <span className="block truncate text-sm font-semibold">{n.name}</span>
+                <span className="block truncate text-[11px] text-muted">{r ? r.name : 'Heimatstadt'}{here ? ' · du bist hier' : !active ? ' · noch nicht aktiviert' : ''}</span>
+              </button>
+              {active && !here && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={busy || !can.ok || game.world.ap < TELEPORT_AP}
+                  data-testid={`teleport-to-${id}`}
+                  onClick={() =>
+                    run(async () => {
+                      await teleport(id, game);
+                      sfx('item');
+                      toast(`Teleportiert nach ${n.name}`, 'success');
+                      onClose();
+                    })
+                  }
+                >
+                  <Orbit className="h-4 w-4" /> {TELEPORT_AP} AP
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Sheet>
   );
 }

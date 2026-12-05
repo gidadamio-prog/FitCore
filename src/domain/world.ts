@@ -224,6 +224,8 @@ export const capitalOf = (regionId: string) => `${regionId}-f`;
 export type WorldEvent =
   | { k: 'init'; at: string; date: string; pos: string; conquered: { region: string; date: string }[] }
   | { k: 'move'; at: string; date: string; path: string[]; ap: number }
+  /** Teleport zwischen zwei aktivierten Schreinen */
+  | { k: 'teleport'; at: string; date: string; from: string; node: string; ap: number; loot: string[]; denare: number }
   | { k: 'fight'; at: string; date: string; node: string; ap: number; won: boolean; loot: string[]; denare: number; mats?: Mats; recipe?: string }
   | { k: 'chest'; at: string; date: string; node: string; ap: number; loot: string[]; denare: number; mats?: Mats; recipe?: string }
   | { k: 'siege'; at: string; date: string; node: string; ap: number; dmg: number; killed: boolean; loot: string[]; denare: number; mats?: Mats; recipe?: string; /** Held gefallen: Boss erholt sich bis zum nächsten Checkpoint */ heal?: number; hpBefore?: number; hpMax?: number; /** eingesetzte Belagerungsgeräte (verbraucht) */ engines?: EngineId[] }
@@ -303,6 +305,9 @@ export function replayWorld(log: WorldEvent[] | undefined): WorldState {
     } else if (e.k === 'fight') {
       s.lastFight.set(e.node, e.date);
       if (e.won) s.cleared.add(e.node);
+    } else if (e.k === 'teleport') {
+      s.pos = e.node;
+      s.visited.add(e.node);
     } else if (e.k === 'chest') {
       s.opened.add(e.node);
     } else if (e.k === 'trial') {
@@ -390,6 +395,27 @@ export function foeAvailable(s: WorldState, id: string, today: string): boolean 
   if (!last) return true;
   const days = (Date.parse(today) - Date.parse(last)) / 86400000;
   return days >= RESPAWN_DAYS;
+}
+
+// ---------------------------------------------------------------------------
+// Teleport-Schreine
+// ---------------------------------------------------------------------------
+
+/** Teleport-Schreine: Heimatstadt und das Feldlager (b) jeder Region; aktiv, sobald man einmal dort war */
+export const WAYPOINTS: string[] = [START_NODE, ...REGIONS.map((r) => `${r.id}-b`)];
+export const isWaypoint = (id: string) => WAYPOINTS.includes(id);
+export const TELEPORT_AP = 2;
+/** Aktivierte Schreine (in Kartenreihenfolge) */
+export const activeWaypoints = (s: WorldState) => WAYPOINTS.filter((id) => s.visited.has(id));
+
+/** Darf der Held zu diesem Schrein springen? Von überall aus, sobald der Schrein aktiviert ist */
+export function canTeleport(s: WorldState, to: string, level: number): Access {
+  if (!isWaypoint(to)) return { ok: false, reason: 'Hier steht kein Teleport-Schrein.' };
+  if (!s.visited.has(to)) return { ok: false, reason: 'Diesen Schrein musst du erst einmal zu Fuß erreichen.' };
+  if (s.pos === to) return { ok: false, reason: 'Du stehst schon hier.' };
+  const acc = regionAccess(s, nodeById(to)?.region ?? null, level);
+  if (!acc.ok) return acc;
+  return { ok: true };
 }
 
 /** Nächste nicht eroberte Region (null = alles erobert) */

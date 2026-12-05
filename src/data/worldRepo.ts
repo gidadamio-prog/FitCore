@@ -16,7 +16,9 @@ import {
   REGIONS,
   START_NODE,
   apBalance,
+  TELEPORT_AP,
   bossOfRegion,
+  canTeleport,
   capitalOf,
   findPath,
   foeAvailable,
@@ -69,6 +71,16 @@ export async function travel(to: string, game: GameState) {
   needAp(ap, cost);
   await append(log, { k: 'move', at: new Date().toISOString(), date: today(), path: r.path, ap: cost });
   return { steps: r.path.length, cost };
+}
+
+/** Sprung zu einem aktivierten Teleport-Schrein: von überall, 2 AP */
+export async function teleport(to: string, game: GameState) {
+  const { log, state, ap } = await load(game);
+  const ok = canTeleport(state, to, game.level.level);
+  if (!ok.ok) throw new Error(ok.reason);
+  needAp(ap, TELEPORT_AP);
+  await append(log, { k: 'teleport', at: new Date().toISOString(), date: today(), from: state.pos, node: to, ap: TELEPORT_AP, loot: [], denare: 0 });
+  return { cost: TELEPORT_AP };
 }
 
 export interface FightOutcome {

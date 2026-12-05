@@ -491,3 +491,13 @@ Angerechnete Trainings-kcal (siehe Anrechnungsquote) erhöhen auch die Makroziel
   - Ablegen nur vor Ort, wenn die Bedingung erfüllt ist, für 2 AP. Belohnung: +1 Talentpunkt und 30 Denare, einmal je Schrein.
   - Auf der Karte trägt der Ort ein Abzeichen (pulsierend offen, golden mit ✓ bestanden).
   - Im Talent-Reiter listet eine Übersicht die Schreine der betretenen Regionen mit Stand.
+
+## Teleport-Schreine (1.43.0)
+- **Standorte:** In der Heimatstadt (Aurelia) und im Feldlager (b) jeder Region steht ein Teleport-Schrein, insgesamt 13.
+- **Aktivieren:** Ein Schrein wird aktiv, sobald der Held einmal dort war, zu Fuß oder über eine Region, die beim Start schon erobert übernommen wurde.
+- **Teleport:** Von jedem Ort der Karte zu jedem aktivierten Schrein für **2 AP**, egal wie weit.
+  - Die Regionssperre gilt weiter: Eine Region muss betreten werden dürfen.
+  - Laufende Belagerungen bleiben unberührt.
+- **Bedienung:** Das Wirbel-Symbol oben listet alle bekannten Schreine. Antippen eines Schreins auf der Karte zeigt ebenfalls „Teleportieren · 2 AP“.
+- **Karte:** Ein blaues Abzeichen markiert die Schreine, grau solange sie noch nicht aktiv sind.
+- Log-Ereignis `teleport` mit `from`, `node`, `ap`.

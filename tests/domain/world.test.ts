@@ -176,3 +176,23 @@ describe('Belagerung: Checkpoints', () => {
     expect(back.spentByDate.get('2026-11-30')).toBe(0);
   });
 });
+
+describe('Teleport-Schreine', () => {
+  it('Heimatstadt und Feldlager jeder Region; aktiv nach dem ersten Besuch; Sprung setzt die Position', async () => {
+    const { WAYPOINTS, canTeleport, activeWaypoints } = await import('@/domain/world');
+    expect(WAYPOINTS).toHaveLength(REGIONS.length + 1);
+    const log: WorldEvent[] = [
+      { k: 'init', at: 'a', date: '2026-12-01', pos: 'start', conquered: [{ region: 'arverner', date: '2026-11-01' }] },
+      { k: 'move', at: 'b', date: '2026-12-01', path: ['arverner-a', 'arverner-b', 'arverner-c', 'arverner-d', 'arverner-e', 'arverner-f', 'dunkelwald-a'], ap: 7 },
+    ];
+    let s = replayWorld(log);
+    expect(activeWaypoints(s)).toEqual(['start', 'arverner-b']);
+    expect(canTeleport(s, 'arverner-b', 10).ok).toBe(true);
+    expect(canTeleport(s, 'dunkelwald-b', 10).reason).toMatch(/zu Fuß/);
+    expect(canTeleport(s, 'arverner-c', 10).reason).toMatch(/kein Teleport/);
+    s = replayWorld([...log, { k: 'teleport', at: 'c', date: '2026-12-02', from: 'dunkelwald-a', node: 'arverner-b', ap: 2, loot: [], denare: 0 }]);
+    expect(s.pos).toBe('arverner-b');
+    expect(s.spentByDate.get('2026-12-02')).toBe(2);
+    expect(canTeleport(s, 'arverner-b', 10).ok).toBe(false);
+  });
+});

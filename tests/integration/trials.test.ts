@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { freshDb } from './helpers';
 import { getSettings, setSetting } from '@/data/profileRepo';
-import { completeTrial } from '@/data/worldRepo';
+import { completeTrial, teleport } from '@/data/worldRepo';
 import { learnTalents } from '@/data/arena';
 import { computeGame, type GameInput, type GameState } from '@/domain/gamification';
 import { EXERCISE_LIBRARY } from '@/data/exerciseLibrary';
@@ -39,5 +39,20 @@ describe('Prüfung ablegen', () => {
     const t = heroTalents(s.hero!, lvl, g.talentBonus.total);
     expect(t.talents).toEqual(plan);
     expect(t.free).toBe(lvl + 1 + 3 - plan.length);
+  });
+
+  it('Teleport: nur zu aktivierten Schreinen, kostet 2 AP', async () => {
+    await freshDb();
+    await setSetting('worldLog', [{ k: 'init', at: '2026-11-01T00:00:00Z', date: today(), pos: 'arverner-h', conquered: [] }, { k: 'move', at: '2026-11-01T00:00:01Z', date: today(), path: [], ap: 0 }]);
+    const s0 = await getSettings();
+    // Feldlager über den Weg aktivieren
+    await setSetting('worldLog', [...s0.worldLog!, { k: 'move', at: '2026-11-01T00:00:02Z', date: today(), path: ['arverner-b', 'arverner-h'], ap: 0 }]);
+    const g = await game({ cardio: cardio(1) });
+    const ap = g.world.ap;
+    await expect(teleport('dunkelwald-b', g)).rejects.toThrow(/zu Fuß/);
+    await teleport('arverner-b', g);
+    const g2 = await game({ cardio: cardio(1) });
+    expect(g2.world.state.pos).toBe('arverner-b');
+    expect(g2.world.ap).toBe(ap - 2);
   });
 });

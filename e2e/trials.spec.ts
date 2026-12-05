@@ -35,7 +35,7 @@ async function seed(page: Page) {
   await page.reload();
 }
 
-test('AK-136 Prüfungen auf der Karte und Talentbaum: Schrein ablegen (+1 Punkt), Punktequellen, Weg planen, Meisterschaft mit Rängen', async ({ page }) => {
+test('AK-136/137 Prüfungen, Talentbaum (Punktequellen, Weg planen, Meisterschaft) und Teleport-Schreine', async ({ page }) => {
   test.setTimeout(120000);
   await onboard(page);
   await createHero(page);
@@ -81,4 +81,19 @@ test('AK-136 Prüfungen auf der Karte und Talentbaum: Schrein ablegen (+1 Punkt)
   await page.getByTestId('talent-jump-magier').click();
   await page.waitForTimeout(300);
   await tree.screenshot({ path: 'test-results/talente-magier.png' });
+
+  // Teleport-Schreine: Heimatstadt und Feldlager der Arvernerhöhen sind aktiv
+  await page.goto('/#/karte');
+  await expect(page.getByTestId('portal-marker-arverner-b')).toHaveAttribute('data-active', '1');
+  await page.getByTestId('open-teleport').click();
+  const list = page.getByTestId('teleport-list');
+  await expect(list.getByTestId('teleport-row-start')).toBeVisible();
+  await expect(list.getByTestId('teleport-row-arverner-b')).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/teleport.png' });
+  await list.getByTestId('teleport-to-start').click();
+  await expect(page.getByText('Teleportiert nach Aurelia')).toBeVisible();
+  await page.getByTestId('node-arverner-b').dispatchEvent('click');
+  await expect(page.getByTestId('portal-card')).toContainText('Aktiviert');
+  await expect(page.getByTestId('teleport')).toBeEnabled();
 });
