@@ -255,6 +255,9 @@ export function WorldMap() {
         <p className="mt-3 text-xs text-muted">
           Kampfgeist: An Tagen mit Training kämpfst du mit +15 % Angriff. Heute verdient: {game.world.apToday} AP.
         </p>
+        <p className="mt-1 text-xs text-muted" data-testid="measure-next">
+          {game.world.measureNext && game.world.measureNext > today() ? `Nächste Körpervermessung mit AP ab ${formatDate(game.world.measureNext)}.` : 'Körpervermessung mit AP ist jetzt möglich: Gewicht und Körperfett am selben Tag eintragen.'}
+        </p>
       </Sheet>
     </div>
   );

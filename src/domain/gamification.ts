@@ -7,6 +7,8 @@ import { fruitByDay } from './fruit';
 import { MAX_RECIPE_USES_PER_DAY, bonusValue, bonusesAt, effectiveStepGoal, type BonusLogEntry, type CookingProgress, type SetBonus } from './armor';
 import type { CardioSession, DiaryEntry, Exercise, GoalVersion, Measurement, Plan, RecoveryLog, Sex, WaterLog, Workout } from './types';
 import type { MealDayHits } from './mealGame';
+
+const MAIN_MEALS = ['breakfast', 'lunch', 'dinner'];
 import { secretAchievements, type SecretAchievement } from './achievements';
 import { CAMPAIGN, CLASS_TRAINING, XP_PER_DENAR, battleScore, campaign, colosseum, comebackDates, dayDamage, exerciseMastery, heroLevel, attributes, lifeWork, shadowDuel, type CampaignState, type Duel, type HeroClassId, type MasteryEntry } from './rpg';
 import { addDays, rangeDates, startOfWeek } from './dates';
@@ -115,6 +117,8 @@ export interface DayFacts {
   /** irgendein Eintrag an dem Tag (Essen, Wasser, Training, Gewicht, Erholung, Schritte) */
   active: boolean;
   meals: number;
+  /** Frühstück, Mittag und Abendessen eingetragen */
+  mainMeals: boolean;
   kcal: number;
   protein: number;
   proteinHit: boolean;
@@ -146,7 +150,7 @@ export interface DayFacts {
   newExercises: number;
 }
 
-export const emptyDayFacts = (date: string): DayFacts => ({ date, logged: false, active: false, meals: 0, kcal: 0, protein: 0, proteinHit: false, caloriesHit: false, waterHit: false, fruit: 0, fruitHit: false, weighIn: false, recovery: false, workouts: 0, cardioMin: 0, cardioSessions: 0, volume: 0, mobilitySets: 0, mealHits: 0, perfectDay: false, prs: 0, kcalTarget: null, proteinTarget: null, steps: 0, stepsHit: false, sleepHours: null, earlyWorkout: false, newExercises: 0 });
+export const emptyDayFacts = (date: string): DayFacts => ({ date, logged: false, active: false, meals: 0, mainMeals: false, kcal: 0, protein: 0, proteinHit: false, caloriesHit: false, waterHit: false, fruit: 0, fruitHit: false, weighIn: false, recovery: false, workouts: 0, cardioMin: 0, cardioSessions: 0, volume: 0, mobilitySets: 0, mealHits: 0, perfectDay: false, prs: 0, kcalTarget: null, proteinTarget: null, steps: 0, stepsHit: false, sleepHours: null, earlyWorkout: false, newExercises: 0 });
 
 const MOBILITY_EQUIP = new Set(['five', 'Dr. Wolff', 'DAVID', 'Sensopro', 'Arke']);
 
@@ -171,7 +175,11 @@ export function dayFacts(i: GameInput): Map<string, DayFacts> {
     s.add(e.meal);
     mealsByDay.set(e.date, s);
   }
-  for (const [d, s] of mealsByDay) get(d).meals = s.size;
+  for (const [d, s] of mealsByDay) {
+    const f = get(d);
+    f.meals = s.size;
+    f.mainMeals = MAIN_MEALS.every((m) => s.has(m));
+  }
   for (const [d, h] of i.mealHits ?? []) {
     const f = map.get(d);
     if (!f) continue;
@@ -518,7 +526,7 @@ export interface GameState {
   /** Denare aus Erfolgen */
   bonusDenare: number;
   /** Weltkarte: Spielstand und Aktionspunkte */
-  world: { state: WorldState; ap: number; apToday: number; apByDay: Map<string, number> };
+  world: { state: WorldState; ap: number; apToday: number; apByDay: Map<string, number>; measureNext: string | null };
   /** Alter Feldzug aus Trainingsschaden (nur für die Übernahme in die Weltkarte) */
   legacyDefeated: { bossId: string; date: string }[];
   /** Lager auf der Startseite: Stationen mit Ausbaustufen */
@@ -536,6 +544,19 @@ export interface GameState {
 const AP_BY_XP: Partial<Record<XpKey, number>> = { workout: 2, cardio: 1, steps: 1, daily: 1, quest: 1, questAll: 2 };
 /** Erster Eintrag des Tages – egal welcher (Essen, Wasser, Training, Gewicht, Schritte, Schlaf …) */
 export const AP_ACTIVE_DAY = 2;
+/** Tages-AP aus Ernährung und Erholung (1.41.0) */
+export const AP_DAY = { mainMeals: 2, protein: 1, water: 1, perfectDay: 1, recovery: 1 } as const;
+/** Körpervermessung (Gewicht + Körperfett am selben Tag): 5 AP, höchstens alle 14 Tage */
+export const AP_MEASURE = 5;
+export const AP_MEASURE_DAYS = 14;
+
+/** Tage mit AP für die Körpervermessung (frühestens 14 Tage nach der letzten belohnten) und ab wann die nächste zählt */
+export function measureApDays(ms: { date: string; weightKg?: number; bodyFatPct?: number }[], today: string): { days: string[]; next: string | null } {
+  const dates = [...new Set(ms.filter((m) => m.weightKg != null && m.bodyFatPct != null && m.date <= today).map((m) => m.date))].sort();
+  const days: string[] = [];
+  for (const d of dates) if (!days.length || d >= addDays(days[days.length - 1]!, AP_MEASURE_DAYS)) days.push(d);
+  return { days, next: days.length ? addDays(days[days.length - 1]!, AP_MEASURE_DAYS) : null };
+}
 
 /** Feldzug aus der Weltkarte: eroberte Hauptstädte und der nächste Boss mit seinen Belagerungs-Lebenspunkten */
 function worldCampaign(w: WorldState): CampaignState {
@@ -592,7 +613,8 @@ export function computeGame(i: GameInput): GameState {
   }
   for (const f of facts.values()) {
     if (f.date > i.today) continue;
-    if (f.active) apByDay.set(f.date, (apByDay.get(f.date) ?? 0) + AP_ACTIVE_DAY);
+    const dayAp = (f.active ? AP_ACTIVE_DAY : 0) + (f.mainMeals ? AP_DAY.mainMeals : 0) + (f.proteinHit ? AP_DAY.protein : 0) + (f.waterHit ? AP_DAY.water : 0) + (f.perfectDay ? AP_DAY.perfectDay : 0) + (f.recovery ? AP_DAY.recovery : 0);
+    if (dayAp) apByDay.set(f.date, (apByDay.get(f.date) ?? 0) + dayAp);
     if (f.logged) add('logged', 1, f.date);
     if (f.meals >= 3) add('threeMeals', 1, f.date);
     if (f.proteinHit) add('protein', 1, f.date);
@@ -682,6 +704,8 @@ export function computeGame(i: GameInput): GameState {
       rank = Math.max(rank, r);
     }
   }
+  const measure = measureApDays(i.measurements, i.today);
+  for (const d of measure.days) apByDay.set(d, (apByDay.get(d) ?? 0) + AP_MEASURE);
   const ap = apBalance(world.startDate, apByDay, world.spentByDate, i.today);
 
   const sick = new Set(i.sickDays ?? []);
@@ -760,7 +784,7 @@ export function computeGame(i: GameInput): GameState {
     level: heroLevel(xp),
     attributes: attributes({ facts: factList, prCount: prs.filter((p) => p.date <= i.today).length, questsDone: questsCompletedTotal, cardioKm, classId: i.heroClass }),
     campaign: camp,
-    world: { state: world, ap: ap.balance, apToday: ap.earnedToday, apByDay },
+    world: { state: world, ap: ap.balance, apToday: ap.earnedToday, apByDay, measureNext: measure.next },
     lager: lagerState({ facts: factList, today: i.today, conquered: world.conquered.size, rankLevel: rankFor(xp).rank.level }),
     legacyDefeated: legacy.defeated.filter((d) => CAMPAIGN.some((b) => b.id === d.boss.id)).map((d) => ({ bossId: d.boss.id, date: d.date })),
     colosseum: colosseum(month, dmgList, i.today),
