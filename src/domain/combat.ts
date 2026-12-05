@@ -6,7 +6,7 @@ import { WEAPON_WINDOWS, weaponById, weaponInterval, weaponStats } from './weapo
 import { typicalAffixes } from './affixes';
 import { forgeFactor } from './forge';
 import { REGIONS, regionIndex, type NodeType } from './world';
-import { BASE_INTERVAL, MOD_LABEL, kitFor, skillById, talentPoints, talentStatBonus, typicalBonus, typicalBuild, type KeystoneId, type Kit, type Mods, type SkillId, type TalentClassId } from './talents';
+import { BASE_INTERVAL, MOD_LABEL, kitFor, skillById, skillRankMul, talentPoints, talentStatBonus, typicalBonus, typicalBuild, type KeystoneId, type Kit, type Mods, type SkillId, type TalentClassId } from './talents';
 
 export interface Stats {
   atk: number;
@@ -369,6 +369,8 @@ export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string;
   const fDef = foe.def * (has('fluch') ? 0.7 : 1) * (has('falle') ? 0.75 : 1) * (1 - (kit?.pen ?? 0));
   const fRes = foe.res * (has('fluch') ? 0.7 : 1);
   const skillMul = 1 + (kit?.skill ?? 0);
+  /** Rang einer Fähigkeit: +20 % ihres Schadens je weiterem Rang */
+  const rk = (id: SkillId) => skillRankMul(kit?.ranks?.[id]);
   const critChance = CRIT.chance + (kit?.crit ?? 0);
   const critFactor = CRIT.factor + (kit?.critDmg ?? 0);
   const dodge = Math.min(0.5, (kit?.dodge ?? 0) + (has('schattenschritt') ? 0.1 : 0));
@@ -422,7 +424,7 @@ export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string;
     if (over()) return;
     // Göttlicher Schild: solange er hält, +20 % Schaden
     const holy = has('goettlicher-schild') && shield > 0 ? 1.1 : 1;
-    const base = (from ? atk * h.mul * skillMul : atk * h.mul * (baseInterval / BASE_INTERVAL)) * holy;
+    const base = (from ? atk * h.mul * skillMul * rk(from) : atk * h.mul * (baseInterval / BASE_INTERVAL)) * holy;
     const mark = ks('todesmal') && fHp < foe.hp * 0.3;
     const crit = !!h.forceCrit || mark || r() < critChance;
     const factor = h.forceCrit ? 1 + (kit?.critDmg ?? 0) : crit ? critFactor : 1;
@@ -448,7 +450,7 @@ export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string;
     if (crit && from !== 'doppelschuss') react('doppelschuss', { mul: 0.9, type: 'phys' });
     if (poison >= POISON.maxStacks && t < poisonUntil && canReact('toxische-explosion')) {
       lastReact.set('toxische-explosion', t);
-      const rest = poison * POISON.perStack * atk * PACE * skillMul * (1 - fRes / 2) * (poisonUntil - t) * 1.5;
+      const rest = poison * POISON.perStack * atk * PACE * skillMul * rk('toxische-explosion') * (1 - fRes / 2) * (poisonUntil - t) * 1.5;
       poison = 0;
       const dd2 = deal(rest);
       blows.push({ t: round2(t), by: 'hero', dmg: dd2, type: 'magie', skill: 'Toxische Explosion', reaction: true, heroHp: hHp, foeHp: fHp });
@@ -500,7 +502,7 @@ export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string;
       // Gift: halbe Magieresistenz
       const pois = poison > 0 && t < poisonUntil ? poison * POISON.perStack * atk * PACE * skillMul * (1 - fRes / 2) : 0;
       if (t >= poisonUntil) poison = 0;
-      const soul = (has('seelenfeuer') ? mitigate(SOULFIRE * atk * PACE * skillMul, 'magie') : 0) + (has('fluch') ? mitigate(0.1 * atk * PACE * skillMul, 'magie') : 0) + (has('falle') ? 0.15 * atk * PACE * skillMul : 0);
+      const soul = (has('seelenfeuer') ? mitigate(SOULFIRE * atk * PACE * skillMul * rk('seelenfeuer'), 'magie') : 0) + (has('fluch') ? mitigate(0.1 * atk * PACE * skillMul, 'magie') : 0) + (has('falle') ? 0.15 * atk * PACE * skillMul : 0);
       if (pois + soul > 0) {
         const dd = deal(pois + soul);
         const healed = has('seelenfeuer') ? heal(soul * 0.5) : 0;
@@ -533,7 +535,7 @@ export function simulateFight(hero: Stats, foeIn: Foe | (Stats & { name: string;
     if (has('heiliges-licht') && !lightUsed && hHp > 0 && hHp < maxHp * 0.4) {
       lightUsed = true;
       const healed = heal(maxHp * 0.35);
-      const dd = deal(mitigate(atk * PACE * 1.2 * skillMul, 'magie'));
+      const dd = deal(mitigate(atk * PACE * 1.2 * skillMul * rk('heiliges-licht'), 'magie'));
       blows.push({ t: round2(t), by: 'hero', dmg: dd, heal: healed, type: 'magie', skill: 'Heiliges Licht', heroHp: hHp, foeHp: fHp });
     }
   }

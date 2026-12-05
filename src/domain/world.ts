@@ -234,6 +234,8 @@ export type WorldEvent =
   | { k: 'company'; at: string; date: string; ap: number; loot: string[]; denare: number; mats?: Mats; level: number }
   | { k: 'expedition'; at: string; date: string; ap: number; loot: string[]; denare: number; region: string; mercs: string[]; hours: number; power: number; req: number }
   | { k: 'return'; at: string; date: string; ap: number; loot: string[]; denare: number; mats?: Mats; recipe?: string; ref: string; xp: number; injured: string[]; quality: number }
+  /** Prüfung auf der Karte bestanden (siehe domain/trials): +1 Talentpunkt */
+  | { k: 'trial'; at: string; date: string; node: string; ap: number; loot: string[]; denare: number; trial: string }
   /** Rückzug aus einer Belagerung: AP zurück (negativ), Boss erholt sich bis zum nächsten Checkpoint, Belohnungen werden korrigiert */
   | { k: 'retreat'; at: string; date: string; node: string; ap: number; loot: string[]; denare: number; mats?: Mats; ref: string; dmgBack: number };
 
@@ -253,6 +255,8 @@ export interface WorldState {
   spentByDate: Map<string, number>;
   loot: string[];
   denare: number;
+  /** Bestandene Prüfungen: Knoten → Datum */
+  trials: Map<string, string>;
 }
 
 export const RESPAWN_DAYS = 7;
@@ -272,6 +276,7 @@ export function replayWorld(log: WorldEvent[] | undefined): WorldState {
     spentByDate: new Map(),
     loot: [],
     denare: 0,
+    trials: new Map(),
   };
   const spend = (date: string, ap: number) => s.spentByDate.set(date, (s.spentByDate.get(date) ?? 0) + ap);
   for (const e of log ?? []) {
@@ -300,6 +305,8 @@ export function replayWorld(log: WorldEvent[] | undefined): WorldState {
       if (e.won) s.cleared.add(e.node);
     } else if (e.k === 'chest') {
       s.opened.add(e.node);
+    } else if (e.k === 'trial') {
+      if (!s.trials.has(e.node)) s.trials.set(e.node, e.date);
     } else if (e.k === 'build' || e.k === 'hire' || e.k === 'dismiss' || e.k === 'company' || e.k === 'expedition' || e.k === 'return') {
       // Kompanie: nur AP/Denare/Beute (oben) – der Rest in domain/company
     } else if (e.k === 'retreat') {

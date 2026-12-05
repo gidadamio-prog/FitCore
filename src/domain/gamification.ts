@@ -4,6 +4,7 @@ import { lagerState, type StationId, type StationState } from './lager';
 import { REGIONS, apBalance, bossOfRegion, nextRegion, regionIndex, replayWorld, type WorldEvent, type WorldState } from './world';
 import { foeFor } from './combat';
 import { fruitByDay } from './fruit';
+import { talentBonus } from './trials';
 import { MAX_RECIPE_USES_PER_DAY, bonusValue, bonusesAt, effectiveStepGoal, type BonusLogEntry, type CookingProgress, type SetBonus } from './armor';
 import type { CardioSession, DiaryEntry, Exercise, GoalVersion, Measurement, Plan, RecoveryLog, Sex, WaterLog, Workout } from './types';
 import type { MealDayHits } from './mealGame';
@@ -128,6 +129,8 @@ export interface DayFacts {
   fruit: number;
   fruitHit: boolean;
   weighIn: boolean;
+  /** Gewicht und Körperfett am selben Tag (Körpervermessung) */
+  bodyScan: boolean;
   recovery: boolean;
   workouts: number;
   cardioMin: number;
@@ -150,7 +153,7 @@ export interface DayFacts {
   newExercises: number;
 }
 
-export const emptyDayFacts = (date: string): DayFacts => ({ date, logged: false, active: false, meals: 0, mainMeals: false, kcal: 0, protein: 0, proteinHit: false, caloriesHit: false, waterHit: false, fruit: 0, fruitHit: false, weighIn: false, recovery: false, workouts: 0, cardioMin: 0, cardioSessions: 0, volume: 0, mobilitySets: 0, mealHits: 0, perfectDay: false, prs: 0, kcalTarget: null, proteinTarget: null, steps: 0, stepsHit: false, sleepHours: null, earlyWorkout: false, newExercises: 0 });
+export const emptyDayFacts = (date: string): DayFacts => ({ date, logged: false, active: false, meals: 0, mainMeals: false, kcal: 0, protein: 0, proteinHit: false, caloriesHit: false, waterHit: false, fruit: 0, fruitHit: false, weighIn: false, bodyScan: false, recovery: false, workouts: 0, cardioMin: 0, cardioSessions: 0, volume: 0, mobilitySets: 0, mealHits: 0, perfectDay: false, prs: 0, kcalTarget: null, proteinTarget: null, steps: 0, stepsHit: false, sleepHours: null, earlyWorkout: false, newExercises: 0 });
 
 const MOBILITY_EQUIP = new Set(['five', 'Dr. Wolff', 'DAVID', 'Sensopro', 'Arke']);
 
@@ -210,6 +213,7 @@ export function dayFacts(i: GameInput): Map<string, DayFacts> {
   for (const m of i.measurements) {
     get(m.date).active = true;
     if (m.weightKg != null) get(m.date).weighIn = true;
+    if (m.weightKg != null && m.bodyFatPct != null) get(m.date).bodyScan = true;
   }
   for (const r of i.recovery) {
     get(r.date).active = true;
@@ -527,6 +531,8 @@ export interface GameState {
   bonusDenare: number;
   /** Weltkarte: Spielstand und Aktionspunkte */
   world: { state: WorldState; ap: number; apToday: number; apByDay: Map<string, number>; measureNext: string | null };
+  /** Zusätzliche Talentpunkte: Bosse (2 je Hauptstadt) und Prüfungen auf der Karte */
+  talentBonus: { boss: number; trials: number; total: number };
   /** Alter Feldzug aus Trainingsschaden (nur für die Übernahme in die Weltkarte) */
   legacyDefeated: { bossId: string; date: string }[];
   /** Lager auf der Startseite: Stationen mit Ausbaustufen */
@@ -785,6 +791,7 @@ export function computeGame(i: GameInput): GameState {
     attributes: attributes({ facts: factList, prCount: prs.filter((p) => p.date <= i.today).length, questsDone: questsCompletedTotal, cardioKm, classId: i.heroClass }),
     campaign: camp,
     world: { state: world, ap: ap.balance, apToday: ap.earnedToday, apByDay, measureNext: measure.next },
+    talentBonus: talentBonus(world),
     lager: lagerState({ facts: factList, today: i.today, conquered: world.conquered.size, rankLevel: rankFor(xp).rank.level }),
     legacyDefeated: legacy.defeated.filter((d) => CAMPAIGN.some((b) => b.id === d.boss.id)).map((d) => ({ bossId: d.boss.id, date: d.date })),
     colosseum: colosseum(month, dmgList, i.today),

@@ -16,6 +16,12 @@ import {
   talentById,
   talentPoints,
   typicalBuild,
+  pathTo,
+  rankCounts,
+  skillRanks,
+  sumMods,
+  MASTERY_RANKS,
+  SKILL_RANKS,
   type SkillId,
 } from '@/domain/talents';
 import { foeFor, referenceBuild, simulateFight, statLevel, type Stats } from '@/domain/combat';
@@ -35,8 +41,8 @@ function depths() {
 }
 
 describe('Talentbaum', () => {
-  it('Aufbau: 6 Zweige à 23 Knoten + 18 Brücken, eindeutig, symmetrisch verbunden, alles vom Ursprung erreichbar', () => {
-    expect(TALENT_TREE.length).toBe(1 + 6 * 23 + 18);
+  it('Aufbau: 6 Zweige à 23 Knoten + 2 Meisterschaften + 18 Brücken, eindeutig, symmetrisch verbunden, alles vom Ursprung erreichbar', () => {
+    expect(TALENT_TREE.length).toBe(1 + 6 * 25 + 18);
     expect(new Set(TALENT_TREE.map((n) => n.id)).size).toBe(TALENT_TREE.length);
     for (const n of TALENT_TREE) for (const l of n.links) expect(talentById(l)!.links, `${n.id}→${l}`).toContain(n.id);
     expect(depths().size).toBe(TALENT_TREE.length);
@@ -157,5 +163,50 @@ describe('Fähigkeiten im Kampf', () => {
     // ab Stufe 50 vier Plätze: eigene Reaktion vor den Fähigkeiten des Nachbarn
     expect(typicalBuild('magier', 60).skills).toEqual(['feuerball', 'frostnova', 'meteor', 'kettenblitz']);
     expect(referenceBuild(11, 'assassine').kit!.keystones).toContain('todesmal');
+  });
+});
+
+describe('Talentbaum 1.42: mehrstufige Knoten, Bonuspunkte, Weg planen', () => {
+  const toMastery = ['krieger-a1', 'krieger-a2', 'krieger-M1'];
+  // M1 hängt an a1 – der Weg dorthin kostet nur 2 Punkte
+  it('Meisterschaft nimmt bis 5 Punkte, Werte addieren sich; ein sechster geht nicht', () => {
+    const m = talentById('krieger-M1')!;
+    expect(m.kind).toBe('meister');
+    expect(m.maxRank).toBe(MASTERY_RANKS);
+    let got = [...toMastery];
+    for (let i = 1; i < MASTERY_RANKS; i++) {
+      expect(canAllocate('krieger-M1', got, 20).ok).toBe(true);
+      got = [...got, 'krieger-M1'];
+    }
+    expect(canAllocate('krieger-M1', got, 20).ok).toBe(false);
+    expect(rankCounts(got).get('krieger-M1')).toBe(5);
+    expect(sumMods(got).atk).toBeCloseTo(0.02 * 2 + 0.02 * 5, 5);
+    // Aufräumen behält alle Ränge, schneidet aber über 5 ab
+    expect(sanitizeTalents([...got, 'krieger-M1'], 20).filter((x) => x === 'krieger-M1')).toHaveLength(5);
+    // zweiter Rang darf vor dem ersten stehen? nein – erst der Knoten, dann die Ränge
+    expect(sanitizeTalents(['krieger-M1', 'krieger-a2', 'krieger-a1', 'krieger-M1'], 20)).toEqual(['krieger-a1', 'krieger-M1', 'krieger-M1', 'krieger-a2']);
+    // Ränge kann man zurücknehmen, den letzten nur, wenn nichts dranhängt
+    expect(canRemove('krieger-M1', got)).toBe(true);
+  });
+  it('Fähigkeiten mit Schaden bis Rang 3 (+20 % je Rang), reine Wirkungen nur einmal', () => {
+    expect(talentById('magier-A')!.maxRank).toBe(SKILL_RANKS);
+    expect(TALENT_TREE.find((n) => n.skill === 'kriegsschrei')!.maxRank).toBe(1);
+    const t = ['magier-a1', 'magier-a2', 'magier-A', 'magier-A', 'magier-A'];
+    expect(skillRanks(t)).toEqual({ feuerball: 3 });
+    const kit1 = kitFor(['magier-a1', 'magier-a2', 'magier-A'], ['feuerball']);
+    const kit3 = kitFor(t, ['feuerball']);
+    const hero = (kit: typeof kit1): Stats => ({ atk: 60, def: 20, hp: 400, kit });
+    const foe = { ...foeFor('arverner', 'gegner', 'Wegelagerer'), hp: 99999 };
+    const fire = (k: typeof kit1) => simulateFight(hero(k), foe, 'rang').blows.filter((b) => b.skill === 'Feuerball').reduce((a, b) => a + b.dmg, 0);
+    expect(fire(kit3) / fire(kit1)).toBeGreaterThan(1.25);
+  });
+  it('Bonuspunkte erweitern das Budget; Weg planen findet den kürzesten Weg über freie Knoten', () => {
+    expect(sanitizeTalents(classPath('krieger'), 1, 0)).toHaveLength(2);
+    expect(sanitizeTalents(classPath('krieger'), 1, 4)).toHaveLength(6); // Stufe 1: 2 + 4 Bonuspunkte
+    expect(canAllocate('krieger-a1', ['magier-a1', 'magier-a2'], 1).ok).toBe(false);
+    expect(canAllocate('krieger-a1', ['magier-a1', 'magier-a2'], 1, 1).ok).toBe(true);
+    expect(pathTo('krieger-A', [], 1)).toEqual(['krieger-a1', 'krieger-a2', 'krieger-A']);
+    expect(pathTo('krieger-A', ['krieger-a1'], 1)).toEqual(['krieger-a2', 'krieger-A']);
+    expect(pathTo('krieger-B', [], 1)).toBeNull(); // Stufe zu niedrig
   });
 });
