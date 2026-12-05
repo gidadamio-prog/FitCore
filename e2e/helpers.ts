@@ -1,6 +1,13 @@
 import { expect, type Page } from '@playwright/test';
 
-export const year30 = `${new Date().getFullYear() - 30}-01-01`;
+/** Feste Testzeit: Tagesaufträge, Wochentage und Saisons hängen vom Datum ab – so bleiben die Tests an jedem Kalendertag gleich */
+export const E2E_NOW = '2026-12-03T10:00:00';
+export const testNow = () => new Date(E2E_NOW);
+/** Uhr im Browser auf die Testzeit stellen (vor dem ersten Laden); die Zeit läuft danach normal weiter */
+export async function pinClock(page: Page) {
+  await page.clock.install({ time: testNow() });
+}
+export const year30 = `${testNow().getFullYear() - 30}-01-01`;
 
 /** Onboarding über die echte UI: 80 kg, 180 cm, 30 J., männlich, leicht aktiv, Abnehmen (Standardrate). */
 /**
@@ -19,6 +26,7 @@ export async function autoDismissCelebrations(page: Page) {
 }
 
 export async function onboard(page: Page, name = 'Giuliano', opts: { keepCelebrations?: boolean } = {}) {
+  await pinClock(page);
   if (!opts.keepCelebrations) await autoDismissCelebrations(page);
   await page.goto('/');
   await page.getByLabel('Name').fill(name);
@@ -78,7 +86,7 @@ export async function createAndActivatePlan(page: Page) {
   await nav(page, 'Training');
   await page.getByRole('button', { name: 'Neuer Plan' }).click();
   await page.getByLabel('Planname').fill('PPL Push');
-  const wd = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date().getDay()]!;
+  const wd = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][testNow().getDay()]!;
   await page.getByRole('button', { name: wd, exact: true }).click();
   for (const q of ['Bankdrücken (Langhantel)', 'Schulterdrücken (Kurzhantel)']) {
     await page.getByRole('button', { name: 'Übung hinzufügen' }).click();

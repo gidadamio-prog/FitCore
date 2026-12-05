@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { badgeStatus, computeGame, dayStreak, SICK_WEEK_MIN, earnedBadgeKeys, prEvents, questsForWeek, rankFor, RANKS, weekStreak, XP_RULES, dayFacts, type GameInput } from '@/domain/gamification';
+import { AP_ACTIVE_DAY, AP_DAY, AP_MEASURE, measureApDays, badgeStatus, computeGame, dayStreak, SICK_WEEK_MIN, earnedBadgeKeys, prEvents, questsForWeek, rankFor, RANKS, weekStreak, XP_RULES, dayFacts, type GameInput } from '@/domain/gamification';
 import { addDays } from '@/domain/dates';
 import type { DiaryEntry, GoalVersion } from '@/domain/types';
 import { EXERCISE_LIBRARY, VITOVA_NORDENSTADT } from '@/data/exerciseLibrary';
@@ -166,5 +166,24 @@ describe('Obst am Tag', () => {
     expect(g.breakdown.fruit.count).toBe(0);
     const g2 = computeGame(base({ fruitGoal: 2, entries: [fruit('2026-01-14', 'Banane', 120, 'basic:banane'), fruit('2026-01-14', 'Weintrauben', 100)] }));
     expect(g2.breakdown.fruit.count).toBe(1);
+  });
+});
+
+describe('Aktionspunkte aus Ernährung, Erholung und Vermessung (1.41.0)', () => {
+  const m = (date: string, weightKg?: number, bodyFatPct?: number) => ({ id: date, date, weightKg, bodyFatPct, createdAt: '', updatedAt: '' });
+  it('Frühstück + Mittag + Abend = +2 AP, Snack zählt nicht als Hauptmahlzeit; Proteinziel +1', () => {
+    const three = [entry('2026-01-14', 'breakfast', 600, 50), entry('2026-01-14', 'lunch', 700, 50), entry('2026-01-14', 'dinner', 700, 40)];
+    const g = computeGame(base({ entries: three }));
+    expect(g.world.apByDay.get('2026-01-14')).toBe(AP_ACTIVE_DAY + AP_DAY.mainMeals + AP_DAY.protein);
+    const snack = [entry('2026-01-14', 'breakfast', 600, 10), entry('2026-01-14', 'lunch', 700, 10), entry('2026-01-14', 'snack', 700, 10)];
+    expect(computeGame(base({ entries: snack })).world.apByDay.get('2026-01-14')).toBe(AP_ACTIVE_DAY);
+  });
+  it('Körpervermessung: Gewicht + Körperfett am selben Tag, höchstens alle 14 Tage', () => {
+    const ms = [m('2026-01-01', 80, 20), m('2026-01-05', 80, 19), m('2026-01-10', 80), m('2026-01-15', 79, 19), m('2026-01-29', 79, 18)];
+    expect(measureApDays(ms, '2026-01-31')).toEqual({ days: ['2026-01-01', '2026-01-15', '2026-01-29'], next: '2026-02-12' });
+    expect(measureApDays(ms, '2026-01-14').next).toBe('2026-01-15');
+    const g = computeGame(base({ measurements: [m('2026-01-14', 80, 20)] }));
+    expect(g.world.apByDay.get('2026-01-14')).toBe(AP_ACTIVE_DAY + AP_MEASURE);
+    expect(g.world.measureNext).toBe('2026-01-28');
   });
 });

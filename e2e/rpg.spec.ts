@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { dismissCelebrations, onboard } from './helpers';
+import { dismissCelebrations, onboard, testNow } from './helpers';
 import { encodeShare, type ShareCard } from '../src/domain/rpg';
 
-const friend: ShareCard = { v: 1, id: 'friend-1', n: 'Lucius', k: 'cursor', e: 'fulmen', col: '#2f5fa8', t: 'der Unbeugsame', l: 14, x: 8200, f: 2600, w: 640, s: 90, b: 4, c: 2, d: new Date().toISOString().slice(0, 10) };
+const friend: ShareCard = { v: 1, id: 'friend-1', n: 'Lucius', k: 'cursor', e: 'fulmen', col: '#2f5fa8', t: 'der Unbeugsame', l: 14, x: 8200, f: 2600, w: 640, s: 90, b: 4, c: 2, d: testNow().toISOString().slice(0, 10) };
 
 test('RPG: Held erschaffen, Feldzug, Teilen-Link, Rivale per Link, Rangliste, Markt', async ({ page }) => {
   await page.addInitScript(() => {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { onboard, openStation } from './helpers';
+import { onboard, openStation, testNow } from './helpers';
 
 test('Schritte eintragen, Aufträge der Woche wählen (3 aus 5)', async ({ page }) => {
   await onboard(page);
@@ -16,7 +16,7 @@ test('Schritte eintragen, Aufträge der Woche wählen (3 aus 5)', async ({ page 
   await expect(steps.getByTestId('steps-status')).toContainText('Ziel erreicht – 8.500 Schritte');
 
   // Gestern vergessen: Tag in der 7-Tage-Leiste antippen und nachtragen
-  const y = new Date();
+  const y = testNow();
   y.setDate(y.getDate() - 1);
   const yesterday = y.toLocaleDateString('sv-SE');
   await steps.getByTestId(`steps-day-${yesterday}`).click();
@@ -28,7 +28,7 @@ test('Schritte eintragen, Aufträge der Woche wählen (3 aus 5)', async ({ page 
   await expect(steps.getByTestId('steps-status')).toContainText('Ziel erreicht – 12.000 Schritte');
   await expect(steps.getByTestId(`steps-day-${yesterday}`)).toHaveAttribute('aria-label', /12\.000 Schritte/);
   // Heute bleibt unverändert
-  await steps.getByTestId(`steps-day-${new Date().toLocaleDateString('sv-SE')}`).click();
+  await steps.getByTestId(`steps-day-${testNow().toLocaleDateString('sv-SE')}`).click();
   await expect(steps.getByLabel('Schritte heute')).toHaveValue('8500');
 
   // Quest-Brett in der Ruhmeshalle

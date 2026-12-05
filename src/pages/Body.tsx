@@ -11,6 +11,8 @@ import { firstError, fieldErrors } from '@/domain/schemas';
 import type { Measurement } from '@/domain/types';
 import { LineSeriesChart, PointsWithTrend, SERIES } from '@/components/charts';
 import { z } from 'zod';
+import { useGame } from '@/hooks/game';
+import { AP_MEASURE, AP_MEASURE_DAYS } from '@/domain/gamification';
 
 type Tab = 'trend' | 'list' | 'navy' | 'compare';
 
@@ -167,6 +169,8 @@ export function MeasurementForm({ initial, onClose, preset }: { initial?: Measur
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [customKey, setCustomKey] = useState('');
   const [customVal, setCustomVal] = useState<number | undefined>();
+  const game = useGame();
+  const apNext = game?.world.measureNext ?? null;
   const save = async () => {
     try {
       await saveMeasurement(m as MeasurementInput, initial?.id);
@@ -206,6 +210,11 @@ export function MeasurementForm({ initial, onClose, preset }: { initial?: Measur
     >
       <div className="space-y-3">
         <Field label="Messdatum" error={errs.date}>{(id) => <Input id={id} type="date" value={m.date ?? ''} onChange={(e) => setM({ ...m, date: e.target.value })} />}</Field>
+        {game?.world.state.startDate && !initial && (
+          <p className="rounded-lg bg-gold/10 px-3 py-2 text-xs text-gold" data-testid="measure-ap-hint">
+            {!apNext || (m.date ?? today()) >= apNext ? `Gewicht + Körperfett zusammen eintragen: +${AP_MEASURE} AP (alle ${AP_MEASURE_DAYS} Tage).` : `Körpervermessung bringt wieder AP ab ${formatDate(apNext)}.`}
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-3">
           {FORM_FIELDS.map(([f, label, unit]) => (
             <Field key={f} label={`${label} (${unit})`} error={errs[f]}>

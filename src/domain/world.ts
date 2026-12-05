@@ -394,13 +394,19 @@ export function nextRegion(s: WorldState): Region | null {
 // Aktionspunkte
 // ---------------------------------------------------------------------------
 
-export const AP_CAP = 15;
+export const AP_CAP = 20;
 export const AP_START = 5;
 export const AP_COST = { move: 1, fight: 2, elite: 3, chest: 1, siege: 3 } as const;
 
 /** Wofür es AP gibt (für die Hilfe in der App) */
 export const AP_RULES: { label: string; ap: number }[] = [
   { label: 'Erster Eintrag des Tages (egal was)', ap: 2 },
+  { label: 'Frühstück, Mittag und Abendessen eingetragen', ap: 2 },
+  { label: 'Proteinziel erreicht', ap: 1 },
+  { label: 'Trinkziel erreicht', ap: 1 },
+  { label: 'Perfekter Tag (alle Mahlzeiten getroffen)', ap: 1 },
+  { label: 'Schlaf/Erholung eingetragen', ap: 1 },
+  { label: 'Körpervermessung (Gewicht + Körperfett), alle 14 Tage', ap: 5 },
   { label: 'Krafttraining (je Einheit, max. 2/Tag)', ap: 2 },
   { label: 'Ausdauer ≥ 20 min', ap: 1 },
   { label: 'Schrittziel erreicht', ap: 1 },

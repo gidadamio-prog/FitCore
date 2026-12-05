@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { nav, onboard } from './helpers';
+import { nav, onboard, testNow } from './helpers';
 
 async function pick(page: import('@playwright/test').Page, q: string, name: RegExp) {
   const dlg = page.getByRole('dialog');
@@ -12,7 +12,7 @@ test('Einheit (Zirkel) im Plan: Durchgänge, Pause nach Durchgang, Einzelübunge
   await nav(page, 'Training');
   await page.getByRole('button', { name: 'Neuer Plan' }).click();
   await page.getByLabel('Planname').fill('EGYM-Tag');
-  const wd = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date().getDay()]!;
+  const wd = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][testNow().getDay()]!;
   await page.getByRole('button', { name: wd, exact: true }).click();
 
   // Aufwärmen als einzelne Übung

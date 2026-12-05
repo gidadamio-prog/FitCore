@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createCustomFood, nav, onboard } from './helpers';
+import { createCustomFood, nav, onboard, pinClock } from './helpers';
 import fs from 'node:fs';
 import os from 'node:os';
 import pathMod from 'node:path';
@@ -64,6 +64,7 @@ test('E2E-12 Backup → getrennte Instanz wiederherstellen → Integrität', asy
 
   const ctx2 = await browser.newContext({ locale: 'de-DE' });
   const p2 = await ctx2.newPage();
+  await pinClock(p2);
   await p2.goto(page.url().split('#')[0]!);
   await expect(p2.getByRole('button', { name: 'Weiter' })).toBeVisible(); // frische Instanz → Onboarding
   await p2.getByTestId('onboarding-restore').setInputFiles(path);
@@ -112,6 +113,7 @@ test('AK-105 In OneDrive sichern: Teilen-Menü bekommt vollständiges Backup als
   fs.writeFileSync(path, shared.text);
   const ctx2 = await browser.newContext({ locale: 'de-DE' });
   const p2 = await ctx2.newPage();
+  await pinClock(p2);
   await p2.goto(page.url().split('#')[0]!);
   await p2.getByTestId('onboarding-restore').setInputFiles(path);
   await expect(p2.getByText('Hallo Giuliano')).toBeVisible();

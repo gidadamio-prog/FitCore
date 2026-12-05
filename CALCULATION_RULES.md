@@ -434,3 +434,16 @@ Angerechnete Trainings-kcal (siehe Anrechnungsquote) erhöhen auch die Makroziel
   | Rammbock | 4 AP + 2 Eisen | 1 | Schaden ×1,25 |
   | Katapult | 6 AP + 2 Silber | 2 | Tageslimit 35 % statt 25 % |
   | Belagerungsturm | 8 AP + 1 Gold | 3 | Startschild 30 % des Lebens |
+
+## Mehr Aktionspunkte (1.41.0)
+- **Speicher:** höchstens 20 AP statt 15.
+- **Neue Tages-AP**, zusätzlich zu den 2 AP für den ersten Eintrag:
+  - Frühstück, Mittag und Abendessen eingetragen: +2. Snacks zählen nicht als Hauptmahlzeit.
+  - Proteinziel erreicht (≥ 90 %): +1
+  - Trinkziel erreicht: +1
+  - Perfekter Tag (alle Mahlzeiten getroffen): +1
+  - Schlaf/Erholung eingetragen: +1
+- **Körpervermessung:** Gewicht und Körperfett am selben Tag bringen +5 AP.
+  - Danach gibt es frühestens 14 Tage später wieder AP für eine Vermessung.
+  - Die Messmaske und die AP-Hilfe der Karte zeigen, ab wann wieder AP fällig sind.
+- Die Regeln gelten rückwirkend ab Start der Weltkarte. Weil der Speicher pro Tag gedeckelt ist, wächst der Stand dadurch höchstens bis zur Obergrenze.

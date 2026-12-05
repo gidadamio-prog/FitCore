@@ -55,5 +55,5 @@ test('Bilanz mit Aktionspunkten nach Training und nach abgeschlossener Mahlzeit'
   await expect(page.getByTestId('meal-closed-breakfast')).toBeVisible();
   await page.goto('/#/karte');
   await expect(page.getByTestId('world-map')).toBeVisible();
-  await expect(page.getByTestId('ap')).toContainText(/\b9\/15/); // 5 Start + 2 erster Eintrag + 2 Training
+  await expect(page.getByTestId('ap')).toContainText(/\b9\/20/); // 5 Start + 2 erster Eintrag + 2 Training
 });
